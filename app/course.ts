@@ -20,7 +20,7 @@ export type Lesson = { selfCheck?: SelfCheck | null; caseStudy?: CaseStudy | nul
 export type Module = { id: string; title: string; description: string; lessons: Lesson[] };
 export const PLATFORM_NAME = 'Институт Лабораторной Медицины КАМЛАБ';
 export type Commerce = { priceKzt: number; paymentUrl: string; published: boolean; category: string };
-export type Course = { commerce?: Commerce; title: string; subtitle: string; organization: string; author: string; level: string; passScore: number; modules: Module[] };
+export type Course = { layoutVersion?: number; commerce?: Commerce; title: string; subtitle: string; organization: string; author: string; level: string; passScore: number; modules: Module[] };
 export const SOURCE = {
   nhgri: { id: 'nhgri', title: 'NHGRI · Polymerase Chain Reaction', url: 'https://www.genome.gov/about-genomics/fact-sheets/Polymerase-Chain-Reaction-Fact-Sheet', kind: 'source' as const },
   miqe: { id: 'miqe', title: 'Bustin et al., 2025 · MIQE 2.0', url: 'https://pubmed.ncbi.nlm.nih.gov/40272429/', kind: 'source' as const },

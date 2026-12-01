@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import ts from 'typescript';
+const nativeRequire=createRequire(import.meta.url);
+function compile(path,overrides={}){const out=ts.transpileModule(readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,m={exports:{}};new Function('require','module','exports',out)(name=>overrides[name]??nativeRequire(name),m,m.exports);return m.exports;}
+const {initialCourse}=compile('app/course.ts'),{movePCRVariantsToModuleOne:move}=compile('app/course-layout.ts');
+const course=structuredClone(initialCourse),lesson=course.modules[1].lessons[0];
+lesson.title='Классическая ПЦР, ПЦР в реальном времени и обратная транскрипция';
+lesson.videoUrl='https://example.test/lecture.mp4';lesson.resources.push({id:'custom',title:'Карточка',url:'https://example.test/card.pdf',kind:'file'});
+course.modules[0].lessons.push({...structuredClone(course.modules[0].lessons[0]),id:'custom-tube-lesson',title:'Что происходит внутри пробирки'});
+const original=structuredClone(lesson),otherLesson=structuredClone(course.modules[1].lessons[1]);
+assert.equal(move(course),true);
+assert.deepEqual(course.modules[0].lessons.map(l=>l.id),['l1','l2','custom-tube-lesson','l3']);
+assert.deepEqual(course.modules[0].lessons.at(-1),original);
+assert.deepEqual(course.modules[1].lessons,[otherLesson]);
+assert.equal(course.modules.flatMap(m=>m.lessons).filter(l=>l.id==='l3').length,1);
+assert.equal(move(course),false);
+const authorMoved=course.modules[0].lessons.pop();course.modules[1].lessons.unshift(authorMoved);
+assert.equal(move(course),false);
+assert.equal(course.modules[1].lessons[0].id,'l3');
+console.log('PASS curriculum move preserves complete lesson data, custom lesson order, remaining module and later author choices.');

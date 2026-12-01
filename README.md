@@ -18,6 +18,8 @@ Lesson 1.2 includes six tasks from “Самопроверка по циклу �
 
 The lesson “Классическая ПЦР, ПЦР в реальном времени и обратная транскрипция” (stable lesson ID `l3`) includes five tasks from “Самопроверка по вариантам ПЦР”. Task 1 matches all four descriptions to method names for one point; tasks 2–4 are single-choice questions. The maximum automatic score is 4. Task 5 saves a written method name and reveals the source example plus three review criteria after submission. Results, answers, retry history and the best score use the existing user-private self-check storage.
 
+The main PCR course places that lesson at the end of module 1. A one-time `layoutVersion` content update moves the existing lesson object and persists it using the current course revision, preserving custom lessons, uploads and personal records. The version is retained by author saves, so later author rearrangements are respected. Other course records are not reorganized.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -28,6 +30,7 @@ node --import ./scripts/sites-env.mjs scripts/test-academy.mjs
 node scripts/test-self-check.mjs
 node scripts/test-self-check-lesson12.mjs
 node scripts/test-self-check-lesson13.mjs
+node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 ```
 

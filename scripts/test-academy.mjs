@@ -205,6 +205,31 @@ const saveVariants=(await request('state')).data;
 await request('course','PUT',{course:saveVariants.course,revision:saveVariants.revision});
 check((await request('self-check?lessonId=l3','GET',undefined,student)).data.history.length===2,'author save retains lesson 1.3 attempt history');
 
+// One-time main-course content update preserves stable IDs and personal records.
+const layoutBefore=(await request('state')).data;
+check(layoutBefore.course.modules[0].lessons.some(l=>l.id==='l3')&&!layoutBefore.course.modules[1].lessons.some(l=>l.id==='l3'),'PCR variants lesson appears only in module one');
+await request('notes','PUT',{lessonId:'l3',body:'Заметка до переноса'},student);
+await request('progress','POST',{lessonId:'l3',completed:true},student);
+const variantHistoryBefore=(await request('self-check?lessonId=l3','GET',undefined,student)).data.history;
+const legacy=structuredClone(layoutBefore.course);delete legacy.layoutVersion;
+const targetIndex=legacy.modules[0].lessons.findIndex(l=>l.id==='l3');
+const [preservedLesson]=legacy.modules[0].lessons.splice(targetIndex,1);
+legacy.modules[1].lessons.unshift(preservedLesson);
+legacy.modules[0].lessons.push({...structuredClone(legacy.modules[0].lessons[0]),id:'custom-tube-lesson',title:'Что происходит внутри пробирки'});
+await database.prepare('UPDATE courses SET data=?,revision=revision+1 WHERE id=?').bind(JSON.stringify(legacy),'main').run();
+const movedState=(await request('state')).data;
+check(movedState.course.modules[0].lessons.at(-1).id==='l3'&&movedState.course.modules[0].lessons.at(-2).id==='custom-tube-lesson','legacy live course moves lesson after existing custom lessons');
+check(JSON.stringify(movedState.course.modules[0].lessons.at(-1))===JSON.stringify(preservedLesson),'moving retains full lesson content, video, resources and self-check');
+const persistedLayout=await database.prepare('SELECT data FROM courses WHERE id=?').bind('main').first();
+check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===1,'move persists in D1 as a versioned content update');
+const learnerAfterMove=(await request('state','GET',undefined,student)).data;
+check(learnerAfterMove.notes.l3==='Заметка до переноса'&&learnerAfterMove.completed.includes('l3'),'moving preserves personal notes and completed status');
+check((await request('self-check?lessonId=l3','GET',undefined,student)).data.history.length===variantHistoryBefore.length,'moving preserves self-check attempts');
+check((await request('state')).data.revision===movedState.revision,'subsequent course visits do not repeat the update');
+const authorReorder=structuredClone(movedState.course);authorReorder.modules[1].lessons.unshift(authorReorder.modules[0].lessons.pop());
+const reorderSaved=await request('course','PUT',{course:authorReorder,revision:movedState.revision});
+check(reorderSaved.status===200&&(await request('state')).data.course.modules[1].lessons[0].id==='l3','later explicit author arrangement is respected');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

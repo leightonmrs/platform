@@ -1,5 +1,6 @@
 import { attachDefaultSelfCheck } from './self-check-data';
 import { attachDefaultCaseStudy } from './case-study-data';
+import { movePCRVariantsToModuleOne } from './course-layout';
 import { env } from 'cloudflare:workers';
 import { getChatGPTUser, type ChatGPTUser } from './chatgpt-auth';
 import { initialCourse, commerce, PLATFORM_NAME, type Course } from './course';
@@ -13,6 +14,16 @@ export async function courseRecord(id='main') { return await db().prepare('SELEC
 export async function ensureMain(user:ChatGPTUser|null) {
  let row=await courseRecord();
  if(user&&!row){await db().prepare('INSERT OR IGNORE INTO courses (id,owner_id,data,revision,updated_at) VALUES (?,?,?,?,?)').bind('main',user.userId,JSON.stringify(initialCourse),1,new Date().toISOString()).run();row=await courseRecord();}
+ // Content updates run outside schema migrations and retain the current live
+ // course, including uploaded media, custom lessons and all stable lesson IDs.
+ for(let retry=0;row&&retry<3;retry++) {
+  const course:Course=JSON.parse(row.data);
+  if(!movePCRVariantsToModuleOne(course))break;
+  const updated=await db().prepare('UPDATE courses SET data=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?')
+   .bind(JSON.stringify(course),new Date().toISOString(),'main',row.revision).run();
+  row=await courseRecord();
+  if(updated.meta.changes)break;
+ }
  return row;
 }
 export async function requireOwner(id='main') { const user=await identity(); const row=await courseRecord(id); if(!row)throw new Error('NOT_FOUND');if(row.owner_id!==user.userId)throw new Error('FORBIDDEN');return {user,row}; }
@@ -31,5 +42,5 @@ export async function accessibleCourse(req:Request,user:ChatGPTUser|null) {
  return {id,row,course:parseCourse(row)};
 }
 export function fail(e: unknown) { const m = e instanceof Error ? e.message : ''; if (m === 'AUTH') return json({error:'Войдите, чтобы сохранить результат.'},401); if(m==='NOT_FOUND')return json({error:'Курс не найден или ещё не опубликован.'},404);if(m==='PAYMENT_REQUIRED')return json({error:'Для доступа к этому курсу необходимо оформить покупку в каталоге.'},402);if (m === 'FORBIDDEN' || m === 'ORIGIN') return json({error:'Недостаточно прав для этого действия.'},403); console.error('Academy API:', m); return json({error:'Не удалось выполнить действие. Попробуйте ещё раз.'},500); }
-export function parseCourse(row: { data: string; id?: string } | null): Course {const c:Course=row?JSON.parse(row.data):structuredClone(initialCourse);if(c.organization==='ПЦР Академия')c.organization=PLATFORM_NAME;const id=row?.id??(row===null?'main':'');return attachDefaultCaseStudy(attachDefaultSelfCheck(c,id),id);}
+export function parseCourse(row: { data: string; id?: string } | null): Course {const c:Course=row?JSON.parse(row.data):structuredClone(initialCourse);if(c.organization==='ПЦР Академия')c.organization=PLATFORM_NAME;const id=row?.id??(row===null?'main':'');if(id==='main')movePCRVariantsToModuleOne(c);return attachDefaultCaseStudy(attachDefaultSelfCheck(c,id),id);}
 export function idValid(id: unknown) { return typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id); }
