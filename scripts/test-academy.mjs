@@ -230,6 +230,30 @@ const authorReorder=structuredClone(movedState.course);authorReorder.modules[1].
 const reorderSaved=await request('course','PUT',{course:authorReorder,revision:movedState.revision});
 check(reorderSaved.status===200&&(await request('state')).data.course.modules[1].lessons[0].id==='l3','later explicit author arrangement is respected');
 
+// Lesson 1.4 is an existing author-created lesson, not the seeded l4 lesson.
+const fluorescenceId='5d699120-c4ae-4c1e-b374-9c49e5597f0a',fluorescenceDraft=(await request('state')).data;
+fluorescenceDraft.course.modules[0].lessons.push({id:fluorescenceId,title:'От флуоресценции до графика',type:'video',minutes:10,body:'Авторский конспект',videoUrl:'https://example.test/lesson14.mp4',resources:[],questions:[]});
+check((await request('course','PUT',{course:fluorescenceDraft.course,revision:fluorescenceDraft.revision})).status===200,'author-created fluorescence lesson added to main course');
+const fluorescenceState=(await request('state')).data,fluorescenceLesson=fluorescenceState.course.modules.flatMap(m=>m.lessons).find(l=>l.id===fluorescenceId);
+check(fluorescenceLesson.selfCheck?.id==='pcr-lesson-1-4'&&fluorescenceLesson.body==='Авторский конспект'&&fluorescenceLesson.videoUrl.endsWith('lesson14.mp4'),'lesson 1.4 exercise attaches without replacing existing teaching materials');
+const fluorescencePublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===fluorescenceId).selfCheck;
+check(!fluorescencePublic.reviewImage&&fluorescencePublic.stages.every(s=>s.questions.every(q=>!('correct'in q)&&!('explanation'in q)&&!('rubric'in q))),'learner state omits the annotated graph and answer keys');
+check(fluorescencePublic.stages[0].image.url==='/self-check/pcr-amplification-lesson-1-4.png','initial learner state includes the unannotated source graph');
+const fluorescenceEmpty=(await request('self-check?lessonId='+fluorescenceId,'GET',undefined,student)).data;
+check(fluorescenceEmpty.latest===null&&!JSON.stringify(fluorescenceEmpty).includes('data:image/png'),'first visit does not reveal the annotated graph');
+check((await request('self-check?lessonId='+fluorescenceId,'GET',undefined,{})).status===401,'annotated review history requires authentication');
+const fluorescenceAnswers={'pcr14-q1':0,'pcr14-q2':2,'pcr14-q3':1,'pcr14-q4':2,'pcr14-q5':'У кривой А Ct меньше, потому что она раньше пересекает общий порог.'};
+check((await request('self-check','POST',{lessonId:fluorescenceId,answers:{...fluorescenceAnswers,'pcr14-q5':' '}},student)).status===400,'all fluorescence tasks including written explanation are required');
+const fluorescenceResult=await request('self-check','POST',{lessonId:fluorescenceId,answers:fluorescenceAnswers},student);
+check(fluorescenceResult.status===200&&fluorescenceResult.data.correct===4&&fluorescenceResult.data.total===4&&fluorescenceResult.data.score===100,'source key produces four points and a 100 percent automatic result');
+check(fluorescenceResult.data.reviewImage.url===fluorescenceLesson.selfCheck.reviewImage.url&&fluorescenceResult.data.review[4].isCorrect===null&&fluorescenceResult.data.review[4].rubric.length===2,'valid submission reveals annotated source graph and two manual criteria');
+const fluorescenceReload=(await request('self-check?lessonId='+fluorescenceId,'GET',undefined,student)).data;
+check(fluorescenceReload.latest.reviewImage.url===fluorescenceResult.data.reviewImage.url&&fluorescenceReload.latest.answers['pcr14-q5']===fluorescenceAnswers['pcr14-q5'],'saved review graph and written answer survive reload');
+check((await request('self-check?lessonId='+fluorescenceId)).data.latest===null,'other users cannot access submitted fluorescence solutions');
+const fluorescenceSave=(await request('state')).data;
+check((await request('course','PUT',{course:fluorescenceSave.course,revision:fluorescenceSave.revision})).status===200,'author saves source images with the exercise');
+check((await request('self-check?lessonId='+fluorescenceId,'GET',undefined,student)).data.history.length===1,'unchanged author save retains fluorescence attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

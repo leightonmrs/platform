@@ -20,6 +20,8 @@ The lesson “Классическая ПЦР, ПЦР в реальном вре
 
 The main PCR course places that lesson at the end of module 1. A one-time `layoutVersion` content update moves the existing lesson object and persists it using the current course revision, preserving custom lessons, uploads and personal records. The version is retained by author saves, so later author rearrangements are respected. Other course records are not reorganized.
 
+The author-created lesson “От флуоресценции до графика” (`5d699120-c4ae-4c1e-b374-9c49e5597f0a`) includes five tasks from the lesson 1.4 self-check document. The original unannotated graph is shown with the questions; its original annotated counterpart is kept server-side and returned only for a valid submitted attempt. Both graphs support enlargement. Tasks 1–4 score a maximum of 4 points; the written comparison is saved for self-review using the source example and two criteria. Learner state and public client assets omit the annotated image. Author JSON export/import preserves it as a validated inline PNG.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -30,6 +32,7 @@ node --import ./scripts/sites-env.mjs scripts/test-academy.mjs
 node scripts/test-self-check.mjs
 node scripts/test-self-check-lesson12.mjs
 node scripts/test-self-check-lesson13.mjs
+node scripts/test-self-check-lesson14.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 ```

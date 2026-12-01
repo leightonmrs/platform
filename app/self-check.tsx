@@ -2,9 +2,9 @@
 import { useEffect,useRef,useState } from 'react';
 import { Check,CheckCheck,BookOpen,RotateCcw,LoaderCircle,ListChecks,Clock3,History,LogIn,AlertCircle } from 'lucide-react';
 import { canOpenSelfCheckStage,isSelfCheckAnswered,SELF_CHECK_TEXT_LIMIT } from './self-check-flow';
-import type { SelfCheck as Exercise,SelfCheckQuestion,SelfCheckStage,SelfCheckAnswer } from './course';
+import type { SelfCheck as Exercise,SelfCheckQuestion,SelfCheckStage,SelfCheckAnswer,SelfCheckImage } from './course';
 type Feedback={id:string;number:number;selected:SelfCheckAnswer;correct?:number|number[];isCorrect:boolean|null;explanation:string;rubric?:string[]};
-type Result={id:string;createdAt:string;answers:Record<string,SelfCheckAnswer>;review:Feedback[];correct:number;total:number;score:number};
+type Result={id:string;createdAt:string;answers:Record<string,SelfCheckAnswer>;review:Feedback[];correct:number;total:number;score:number;reviewImage?:SelfCheckImage};
 type Attempt={id:string;createdAt:string;correct:number;total:number;score:number};
 const letters=['А','Б','В','Г','Д','Е','Ж','З'];
 async function request(courseId:string,path:string,method='GET',body?:unknown){const r=await fetch(`/api/self-check?courseId=${encodeURIComponent(courseId)}${path}`,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});const d=await r.json() as any;if(!r.ok)throw new Error(d.error??'Не удалось сохранить попытку.');return d;}
@@ -27,8 +27,8 @@ export default function SelfCheck({exercise,lessonId,courseId,signedIn,onReading
   {loading?<div className="self-check-loading"><LoaderCircle size={24} className="spin"/><span>Загружаем ваши результаты…</span><button className="text-button" onClick={load}>Повторить</button></div>:result?<>
    <section className="self-check-result" aria-live="polite"><span className="self-check-result-score">{result.correct}<small> / {result.total}</small></span><div><h3>Самопроверка завершена</h3><p>{result.correct===result.total?(hasOpen?'Все задания с автоматической проверкой выполнены верно. Письменное объяснение сравните с разбором.':'Вы верно ответили на все вопросы.'):`Посмотрите пояснения к ответам. Вы можете вернуться к конспекту и повторить попытку.`}</p><span>{new Date(result.createdAt).toLocaleString('ru-RU')}</span></div></section>
    <div className="self-check-result-actions"><button className="button button-primary" onClick={retry}><RotateCcw size={17}/>Пройти ещё раз</button><button className="button button-secondary" onClick={onReading}><BookOpen size={17}/>К материалу урока</button></div>
-   <h3 className="self-check-review-title">Ответы и разбор</h3>
-   {exercise.stages.map(s=><section className="self-check-review-stage" key={s.id}><StageContext stage={s}/>{s.questions.map(q=><Question key={q.id} question={q} selected={result.answers[q.id]} feedback={result.review.find(r=>r.id===q.id)}/>)}</section>)}
+   <h3 className="self-check-review-title">Ответы и разбор</h3>{result.reviewImage&&<ImageFigure image={result.reviewImage}/>}
+   {exercise.stages.map(s=><section className="self-check-review-stage" key={s.id}><StageContext stage={s} showImage={!result.reviewImage}/>{s.questions.map(q=><Question key={q.id} question={q} selected={result.answers[q.id]} feedback={result.review.find(r=>r.id===q.id)}/>)}</section>)}
    <p className="self-check-closing">{exercise.closing}</p>
   </>:<>
    <nav className="self-check-steps" style={{gridTemplateColumns:`repeat(${exercise.stages.length},minmax(0,1fr))`}} aria-label="Этапы самопроверки">{exercise.stages.map((s,i)=><button key={s.id} className={stageIndex===i?'active':''} disabled={!unlocked(i)||busy} aria-current={stageIndex===i?'step':undefined} onClick={()=>move(i)}><span>{stageDone(s)?<Check size={15}/>:i+1}</span><strong>Вопрос{s.questions.length>1?'ы':''} {s.questions[0].number}{s.questions.length>1?`–${s.questions.at(-1)!.number}`:''}</strong></button>)}</nav>
@@ -42,7 +42,7 @@ export default function SelfCheck({exercise,lessonId,courseId,signedIn,onReading
   {history.length>0&&<section className="self-check-history"><h3><History size={19}/>Мои попытки</h3><div className="table-wrap"><table><thead><tr><th>Дата</th><th>Верных заданий</th><th>Результат</th></tr></thead><tbody>{history.map(a=><tr key={a.id}><td>{new Date(a.createdAt).toLocaleString('ru-RU')}</td><td>{a.correct} из {a.total}</td><td>{a.score}%</td></tr>)}</tbody></table></div></section>}
  </div>;
 }
-function StageContext({stage}:{stage:SelfCheckStage}){return <div className="self-check-context"><h3>{stage.title}</h3>{stage.body.split('\n\n').map((p,i)=><p key={i}>{p}</p>)}{stage.table&&<div className="table-wrap self-check-controls"><table><caption>Данные учебной серии</caption><thead><tr>{stage.table.headers.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{stage.table.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th key={j} scope="row">{cell}</th>:<td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>}</div>;}
+function StageContext({stage,showImage=true}:{stage:SelfCheckStage;showImage?:boolean}){return <div className="self-check-context"><h3>{stage.title}</h3>{stage.body.split('\n\n').map((p,i)=><p key={i}>{p}</p>)}{showImage&&stage.image&&<ImageFigure image={stage.image}/>} {stage.table&&<div className="table-wrap self-check-controls"><table><caption>Данные учебной серии</caption><thead><tr>{stage.table.headers.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{stage.table.rows.map((row,i)=><tr key={i}>{row.map((cell,j)=>j===0?<th key={j} scope="row">{cell}</th>:<td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>}</div>;}
 function Question({question:q,selected,onSelect,disabled,feedback}:{question:SelfCheckQuestion;selected?:SelfCheckAnswer;onSelect?:(value:SelfCheckAnswer)=>void;disabled?:boolean;feedback?:Feedback}){
  const values=Array.isArray(selected)?selected:[];
  const state=feedback?(feedback.isCorrect===null?'is-manual':feedback.isCorrect?'is-correct':'is-incorrect'):'';
@@ -71,3 +71,5 @@ function Question({question:q,selected,onSelect,disabled,feedback}:{question:Sel
   </div>}
  </fieldset>;
 }
+
+function ImageFigure({image}:{image:SelfCheckImage}){return <figure className="self-check-figure self-check-shared-figure"><img src={image.url} alt={image.alt}/><figcaption>{image.caption}</figcaption><details className="self-check-graph-zoom"><summary>Увеличить график</summary><div className="self-check-expanded-image"><img src={image.url} alt={image.alt}/></div></details></figure>;}
