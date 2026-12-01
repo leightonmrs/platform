@@ -52,10 +52,10 @@ function Question({question:q,selected,onSelect,disabled,feedback}:{question:Sel
  return <fieldset className={`self-check-question ${state}`} disabled={disabled||!!feedback}>
   <legend><span>{q.number}.</span>{q.prompt}</legend>
   {q.image&&<figure className="self-check-figure"><img src={q.image.url} alt={q.image.alt}/><figcaption>{q.image.caption}</figcaption></figure>}
-  {q.kind==='open'?<div className="self-check-written"><label htmlFor={`self-${q.id}`}>{feedback?'Ваше объяснение':'Ваш ответ · 1–2 предложения'}</label><textarea id={`self-${q.id}`} rows={5} maxLength={SELF_CHECK_TEXT_LIMIT} value={typeof selected==='string'?selected:''} onChange={e=>onSelect?.(e.target.value)} placeholder="Напишите, что задаёт начало и конец копии…"/><span>{typeof selected==='string'?selected.length:0} / {SELF_CHECK_TEXT_LIMIT} символов</span></div>
+  {q.kind==='open'?<div className="self-check-written"><label htmlFor={`self-${q.id}`}>{feedback?'Ваш письменный ответ':'Ваш ответ'}</label><textarea id={`self-${q.id}`} rows={5} maxLength={SELF_CHECK_TEXT_LIMIT} value={typeof selected==='string'?selected:''} onChange={e=>onSelect?.(e.target.value)} placeholder="Напишите ответ своими словами…"/><span>{typeof selected==='string'?selected.length:0} / {SELF_CHECK_TEXT_LIMIT} символов</span></div>
    :q.kind==='order'||q.kind==='matching'?<div className="self-check-pairs">
-    <ol className="self-check-options" aria-label={q.kind==='order'?'События':'Участники реакции'}>{q.options.map((option,i)=><li key={i}><strong>{letters[i]}.</strong> {option}</li>)}</ol>
-    <p className="self-check-input-hint">{q.kind==='order'?'Выберите событие для каждого шага цикла.':'Выберите участника для каждой роли.'} Каждый вариант используется один раз.</p>
+    <ol className="self-check-options" aria-label={q.kind==='order'?'События':'Варианты ответа'}>{q.options.map((option,i)=><li key={i}><strong>{letters[i]}.</strong> {option}</li>)}</ol>
+    <p className="self-check-input-hint">{q.kind==='order'?'Выберите событие для каждого шага цикла.':'Выберите вариант для каждой строки.'} Каждый вариант используется один раз.</p>
     {(q.kind==='matching'?q.roles:q.options.map((_,i)=>`Шаг ${i+1}`)).map((label,i)=><label className="self-check-pair" key={i} htmlFor={`self-${q.id}-${i}`}><span>{q.kind==='matching'?`${i+1}. ${label}`:label}</span><select id={`self-${q.id}-${i}`} value={values[i]??-1} onChange={e=>{const next=Array.from({length:q.options.length},(_,j)=>values[j]??-1);next[i]=Number(e.target.value);onSelect?.(next);}}><option value={-1}>Выберите вариант</option>{q.options.map((option,j)=><option key={j} value={j} disabled={values.some((v,k)=>k!==i&&v===j)}>{letters[j]}.{q.kind==='matching'?` ${option}`:''}</option>)}</select></label>)}
    </div>
    :q.options.map((option,i)=>{
@@ -66,7 +66,7 @@ function Question({question:q,selected,onSelect,disabled,feedback}:{question:Sel
   {q.kind==='multiple'&&!feedback&&<p className="self-check-input-hint">Выбрано {values.length} из {q.selectionCount}. Чтобы изменить выбор, снимите одну отметку.</p>}
   {feedback&&<div className="self-check-feedback">
    <strong>{feedback.isCorrect===null?'Письменное объяснение · без автоматической оценки':feedback.isCorrect?'Верно · 1 балл':`0 баллов · Правильный ответ: ${correctLabel}`}</strong>
-   {feedback.isCorrect===null?<><p>Сравните свой ответ по двум признакам:</p><ul className="self-check-rubric">{feedback.rubric?.map((item,i)=><li key={i}>{item}</li>)}</ul></>:feedback.explanation.split('\n\n').map((p,i)=><p key={i}>{p}</p>)}
+   {feedback.isCorrect===null?<>{feedback.explanation!==feedback.rubric?.join('\n\n')&&<p>{feedback.explanation}</p>}<p>Критерии самопроверки ({feedback.rubric?.length??0}):</p><ul className="self-check-rubric">{feedback.rubric?.map((item,i)=><li key={i}>{item}</li>)}</ul></>:feedback.explanation.split('\n\n').map((p,i)=><p key={i}>{p}</p>)}
    {q.reference&&<p className="self-check-reference">{q.reference}</p>}
   </div>}
  </fieldset>;

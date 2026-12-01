@@ -16,6 +16,8 @@ Lesson 1.1 also includes staged self-check questions and the two-part situationa
 
 Lesson 1.2 includes six tasks from “Самопроверка по циклу ПЦР”, including the original primer diagram: event ordering, matching reaction participants to roles, two single-choice questions, a two-answer multiple-choice task and a written explanation. Tasks 1–5 each earn one point only when fully correct (maximum 5); task 6 reveals the two source criteria for manual comparison without an automatic grade. Mixed answers and explanations use the existing private, versioned self-check attempt storage. No new database migration is needed.
 
+The lesson “Классическая ПЦР, ПЦР в реальном времени и обратная транскрипция” (stable lesson ID `l3`) includes five tasks from “Самопроверка по вариантам ПЦР”. Task 1 matches all four descriptions to method names for one point; tasks 2–4 are single-choice questions. The maximum automatic score is 4. Task 5 saves a written method name and reveals the source example plus three review criteria after submission. Results, answers, retry history and the best score use the existing user-private self-check storage.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -25,6 +27,7 @@ node node_modules/typescript/bin/tsc --noEmit
 node --import ./scripts/sites-env.mjs scripts/test-academy.mjs
 node scripts/test-self-check.mjs
 node scripts/test-self-check-lesson12.mjs
+node scripts/test-self-check-lesson13.mjs
 node scripts/test-case-study.mjs
 ```
 

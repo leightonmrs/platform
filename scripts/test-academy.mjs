@@ -94,7 +94,7 @@ check((await request('self-check?lessonId=l1','GET',undefined,{})).status===401,
 const emptySelf=await request('self-check?lessonId=l1','GET',undefined,student);
 check(emptySelf.status===200&&emptySelf.data.latest===null&&emptySelf.data.history.length===0,'first attempt does not reveal feedback');
 check((await request('self-check','POST',{lessonId:'l1',answers:{'pcr11-q1':1}},student)).status===400,'incomplete self-check rejected');
-check((await request('self-check?lessonId=l3','GET',undefined,student)).status===404,'unconfigured lessons do not expose an exercise');
+check((await request('self-check?lessonId=l4','GET',undefined,student)).status===404,'unconfigured lessons do not expose an exercise');
 const correctSelfAnswers=Object.fromEntries(exercise.stages.flatMap(s=>s.questions).map(q=>[q.id,q.correct]));
 const selfResult=await request('self-check','POST',{lessonId:'l1',answers:correctSelfAnswers},student);
 check(selfResult.status===200&&selfResult.data.correct===5&&selfResult.data.total===5&&selfResult.data.score===100,'five correct answers earn five points');
@@ -181,6 +181,29 @@ const roundtrip=(await request('state')).data;
 check((await request('course','PUT',{course:roundtrip.course,revision:roundtrip.revision})).status===200,'editor accepts all new response types');
 check((await request('self-check?lessonId=l2','GET',undefined,student)).data.history.length===2,'author JSON roundtrip preserves lesson 1.2 history');
 check((await request('self-check?lessonId=l1','GET',undefined,student)).data.history.length===0,'lesson 1.2 attempts do not leak into lesson 1.1 history');
+
+// The named PCR variants lesson gets the source document's five tasks.
+const variantState=(await request('state')).data,variantLesson=variantState.course.modules.flatMap(m=>m.lessons).find(l=>l.id==='l3');
+check(variantLesson.selfCheck?.id==='pcr-lesson-1-3','PCR variants self-check attached to lesson l3');
+const variantPublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id==='l3').selfCheck;
+check(variantPublic.stages.every(s=>s.questions.every(q=>!('correct'in q)&&!('rubric'in q)&&!('explanation'in q))),'lesson 1.3 model answers hidden before submission');
+const variantsAnswers={'pcr13-q1':[3,2,0,1],'pcr13-q2':1,'pcr13-q3':0,'pcr13-q4':2,'pcr13-q5':'Качественная ОТ-ПЦР с конечной регистрацией.'};
+check((await request('self-check?lessonId=l3','GET',undefined,student)).data.latest===null,'new lesson 1.3 attempt has no prior result');
+check((await request('self-check','POST',{lessonId:'l3',answers:{...variantsAnswers,'pcr13-q1':[3,2,0]}},student)).status===400,'lesson 1.3 requires all four matching pairs');
+check((await request('self-check','POST',{lessonId:'l3',answers:{...variantsAnswers,'pcr13-q5':' '}},student)).status===400,'lesson 1.3 requires a written answer before reveal');
+const variantsResult=await request('self-check','POST',{lessonId:'l3',answers:variantsAnswers},student);
+check(variantsResult.status===200&&variantsResult.data.correct===4&&variantsResult.data.total===4&&variantsResult.data.score===100,'completed variant tasks return four out of four and 100 percent');
+check(variantsResult.data.review[4].isCorrect===null&&variantsResult.data.review[4].rubric.length===3&&variantsResult.data.review[4].explanation.includes('Качественная ОТ-ПЦР с конечной регистрацией.'),'submission reveals the source model response and three review criteria');
+const variantsReload=(await request('self-check?lessonId=l3','GET',undefined,student)).data;
+check(variantsReload.latest.answers['pcr13-q5']===variantsAnswers['pcr13-q5']&&variantsReload.history.length===1,'lesson 1.3 result and written answer survive reload');
+check((await request('self-check?lessonId=l3')).data.latest===null,'lesson 1.3 results stay private to the submitting user');
+const variantsWrong=await request('self-check','POST',{lessonId:'l3',answers:{...variantsAnswers,'pcr13-q1':[2,3,0,1]}},student);
+check(variantsWrong.data.correct===3&&variantsWrong.data.total===4,'one mismatched pair loses the matching task point');
+const variantsAgain=(await request('self-check?lessonId=l3','GET',undefined,student)).data;
+check(variantsAgain.history.length===2&&variantsAgain.bestScore===100,'retries retain history and best score for lesson 1.3');
+const saveVariants=(await request('state')).data;
+await request('course','PUT',{course:saveVariants.course,revision:saveVariants.revision});
+check((await request('self-check?lessonId=l3','GET',undefined,student)).data.history.length===2,'author save retains lesson 1.3 attempt history');
 
 console.log(`${checks} smoke checks passed.`);
 
