@@ -24,6 +24,8 @@ The author-created lesson “От флуоресценции до графика
 
 The lesson “Путь образца и идентификация” includes the three-stage practical exercise “Проверьте записи об образце” from the supplied lesson 2.1 document. Learners enter written reasoning for all three tasks and choose a journal entry in the last task. Submission reveals the source model answers and one self-review criterion per task, without assigning an automatic grade to written reasoning. Private saved attempts restore both text and the selected entry. Choice-bearing submissions use a versioned envelope in the existing answers column; older case submissions remain compatible and no database migration is required. A one-time `layoutVersion: 2` update reuses a matching lesson or adds it at the start of module 2 with stable ID `pcr-sample-journey-identification`, preserving later author edits.
 
+The existing lesson “Выбор материала для исследования” (`aa92f672-2ae1-483c-95e9-71a90a1f8498`) includes seven single-choice questions from the lesson 2.2 self-check document. Each correct answer earns one point, for a maximum of 7. After submission, learners see all seven source explanations and the original recommendation for scores 7, 5–6 or 0–4. Private attempts, retries and the best score use the existing self-check storage. The default attaches only when the main-course lesson has no saved exercise, preserving lesson text, video and explicit author removal. Optional score-based messages survive validated author export/import; older exercise versions and response formats stay unchanged.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -35,6 +37,7 @@ node scripts/test-self-check.mjs
 node scripts/test-self-check-lesson12.mjs
 node scripts/test-self-check-lesson13.mjs
 node scripts/test-self-check-lesson14.mjs
+node scripts/test-self-check-lesson22.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

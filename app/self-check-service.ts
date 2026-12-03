@@ -16,5 +16,6 @@ export function gradeSelfCheck(exercise:SelfCheck,answers:unknown){
   return {id:q.id,number:q.number,selected,correct:q.correct,isCorrect,explanation:q.explanation};
  });
  const correct=review.filter(q=>q.isCorrect===true).length,total=questions.filter(q=>q.kind!=='open').length;
- return {answers:clean,review,correct,total,score:total?Math.round(correct/total*100):0,...(exercise.reviewImage?{reviewImage:exercise.reviewImage}:{})};
+ const message=exercise.resultMessages?.filter(m=>correct>=m.minCorrect).sort((a,b)=>b.minCorrect-a.minCorrect)[0]?.text;
+ return {answers:clean,review,correct,total,score:total?Math.round(correct/total*100):0,...(message?{message}:{}),...(exercise.reviewImage?{reviewImage:exercise.reviewImage}:{})};
 }

@@ -283,6 +283,39 @@ check((await request('course','PUT',{course:practiceSave.course,revision:practic
 check((await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data.history.length===2,'unchanged author save preserves practicum history');
 check((await request('state')).data.course.modules.flatMap(m=>m.lessons).filter(l=>l.id===practicumLessonId).length===1,'repeated course loads do not duplicate the new lesson');
 
+// Lesson 2.2 uses the author-created lesson ID already present in the live course.
+const materialId='aa92f672-2ae1-483c-95e9-71a90a1f8498';
+const materialFixture=(await request('state')).data;
+materialFixture.course.modules[1].lessons.splice(1,0,{...structuredClone(materialFixture.course.modules[1].lessons[0]),id:materialId,title:'Выбор материала для исследования',body:'Сохранённый конспект 2.2',videoUrl:'https://example.test/material22.mp4',selfCheck:undefined,caseStudy:undefined});
+check((await request('course','PUT',{course:materialFixture.course,revision:materialFixture.revision})).status===200,'existing lesson 2.2 fixture saved without altering other lessons');
+const materialCourse=(await request('state')).data.course,materialLesson=materialCourse.modules[1].lessons.find(l=>l.id===materialId),materialExercise=materialLesson.selfCheck;
+check(materialExercise?.id==='pcr-lesson-2-2'&&materialLesson.body==='Сохранённый конспект 2.2'&&materialLesson.videoUrl.endsWith('material22.mp4'),'lesson 2.2 receives the self-check while preserving its content');
+const materialPublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===materialId).selfCheck;
+check(materialPublic.stages[0].questions.length===7&&materialPublic.stages[0].questions.every(q=>!('correct'in q)&&!('explanation'in q)),'seven lesson 2.2 questions omit source keys before submission');
+check((await request('self-check?lessonId='+materialId,'GET',undefined,student)).data.latest===null,'first lesson 2.2 visit has no result or explanations');
+const materialAnswers={'pcr22-q1':2,'pcr22-q2':0,'pcr22-q3':1,'pcr22-q4':2,'pcr22-q5':0,'pcr22-q6':1,'pcr22-q7':2};
+const incompleteMaterial={...materialAnswers};delete incompleteMaterial['pcr22-q7'];
+check((await request('self-check','POST',{lessonId:materialId,answers:incompleteMaterial},student)).status===400,'lesson 2.2 cannot be submitted before all seven questions are answered');
+check((await request('self-check','POST',{lessonId:materialId,answers:{...materialAnswers,'pcr22-q1':'2'}},student)).status===400,'string choice cannot bypass lesson 2.2 validation');
+check((await request('self-check','POST',{lessonId:materialId,answers:materialAnswers},{})).status===401,'anonymous users cannot submit lesson 2.2');
+check((await request('self-check','POST',{lessonId:materialId,answers:materialAnswers},student,{Origin:'https://other.example.test'})).status===403,'cross-origin lesson 2.2 submission is rejected');
+const materialResult=await request('self-check','POST',{lessonId:materialId,answers:{...materialAnswers,extra:2}},student);
+check(materialResult.status===200&&materialResult.data.correct===7&&materialResult.data.total===7&&materialResult.data.score===100&&materialResult.data.message===materialExercise.resultMessages[0].text,'perfect lesson 2.2 submission returns seven points and the source recommendation');
+check(materialResult.data.review.length===7&&materialResult.data.review.every((q,i)=>q.correct===materialExercise.stages[0].questions[i].correct&&q.explanation===materialExercise.stages[0].questions[i].explanation)&&!('extra'in materialResult.data.answers),'submission returns the seven source explanations and discards unrelated input');
+const materialReload=(await request('self-check?lessonId='+materialId,'GET',undefined,student)).data;
+check(materialReload.latest.answers['pcr22-q7']===2&&materialReload.latest.message===materialResult.data.message&&materialReload.history.length===1,'answers, result and recommendation restore after reload');
+check((await request('self-check?lessonId='+materialId)).data.latest===null,'lesson 2.2 results remain private to the learner');
+const materialMiddle=await request('self-check','POST',{lessonId:materialId,answers:{...materialAnswers,'pcr22-q1':0,'pcr22-q2':1}},student);
+check(materialMiddle.data.correct===5&&materialMiddle.data.message===materialExercise.resultMessages[1].text,'five-point result selects the middle source recommendation');
+const materialLow=await request('self-check','POST',{lessonId:materialId,answers:{...materialAnswers,'pcr22-q1':0,'pcr22-q2':1,'pcr22-q3':0}},student);
+check(materialLow.data.correct===4&&materialLow.data.message===materialExercise.resultMessages[2].text,'four-point result selects the revision recommendation');
+const materialHistory=(await request('self-check?lessonId='+materialId,'GET',undefined,student)).data;
+check(materialHistory.history.length===3&&materialHistory.bestScore===100&&materialHistory.latest.correct===4,'retries retain earlier attempts and the best result');
+const materialSave=(await request('state')).data;
+check((await request('course','PUT',{course:materialSave.course,revision:materialSave.revision})).status===200,'author save accepts score-based recommendations');
+check((await request('self-check?lessonId='+materialId,'GET',undefined,student)).data.history.length===3,'unchanged author save retains lesson 2.2 attempt history');
+check((await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data.history.length===2,'lesson 2.1 practicum history remains intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

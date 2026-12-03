@@ -11,7 +11,7 @@ export type SelfCheckQuestion = SelfCheckQuestionBase & (
 );
 export type SelfCheckAnswer = number | number[] | string;
 export type SelfCheckStage = { id: string; title: string; body: string; image?: SelfCheckImage; nextLabel?: string; table?: { headers: string[]; rows: string[][] }; questions: SelfCheckQuestion[] };
-export type SelfCheck = { id: string; title: string; subtitle: string; instructions: string; closing: string; durationLabel?: string; reviewImage?: SelfCheckImage; stages: SelfCheckStage[] };
+export type SelfCheck = { id: string; title: string; subtitle: string; instructions: string; closing: string; durationLabel?: string; reviewImage?: SelfCheckImage; resultMessages?: { minCorrect: number; text: string }[]; stages: SelfCheckStage[] };
 export type CaseQuestion = { id: string; number: number; prompt: string; choices?: string[]; correctChoice?: number; criterion?: string; modelAnswer?: string };
 export type CaseStage = { id: string; title: string; body: string; tableCaption?: string; table?: { headers: string[]; rows: string[][] }; rule?: string; questions: CaseQuestion[] };
 export type CaseSolution = { introduction: string; report?: string; physician?: string; checklist?: string };
