@@ -22,6 +22,8 @@ The main PCR course places that lesson at the end of module 1. A one-time `layou
 
 The author-created lesson “От флуоресценции до графика” (`5d699120-c4ae-4c1e-b374-9c49e5597f0a`) includes five tasks from the lesson 1.4 self-check document. The original unannotated graph is shown with the questions; its original annotated counterpart is kept server-side and returned only for a valid submitted attempt. Both graphs support enlargement. Tasks 1–4 score a maximum of 4 points; the written comparison is saved for self-review using the source example and two criteria. Learner state and public client assets omit the annotated image. Author JSON export/import preserves it as a validated inline PNG.
 
+The lesson “Путь образца и идентификация” includes the three-stage practical exercise “Проверьте записи об образце” from the supplied lesson 2.1 document. Learners enter written reasoning for all three tasks and choose a journal entry in the last task. Submission reveals the source model answers and one self-review criterion per task, without assigning an automatic grade to written reasoning. Private saved attempts restore both text and the selected entry. Choice-bearing submissions use a versioned envelope in the existing answers column; older case submissions remain compatible and no database migration is required. A one-time `layoutVersion: 2` update reuses a matching lesson or adds it at the start of module 2 with stable ID `pcr-sample-journey-identification`, preserving later author edits.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -35,6 +37,7 @@ node scripts/test-self-check-lesson13.mjs
 node scripts/test-self-check-lesson14.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
+node scripts/test-practicum-lesson21.mjs
 ```
 
 The smoke suite runs the built Worker in an isolated Miniflare instance with disposable D1 and R2. It does not call the hosted Site or modify production data.

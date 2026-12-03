@@ -1,4 +1,5 @@
 import { allLessons, type Course, type CaseStudy } from './course';
+import { findLesson21,lesson21Practicum } from './practicum-lesson21-data';
 
 // Transcribed from KAMLAB_1_1_Case_and_Reading(2).docx. Keep solutions server-side.
 export const lesson11Case: CaseStudy = {
@@ -41,6 +42,8 @@ export function attachDefaultCaseStudy(course: Course, courseId: string) {
  if(courseId === 'main') {
   const lesson = allLessons(course).find(l => l.id === 'l1');
   if(lesson && lesson.caseStudy === undefined) lesson.caseStudy = structuredClone(lesson11Case);
+  const practicum=findLesson21(course);
+  if(practicum&&practicum.caseStudy===undefined)practicum.caseStudy=structuredClone(lesson21Practicum);
  }
  return course;
 }

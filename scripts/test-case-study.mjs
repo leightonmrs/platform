@@ -10,7 +10,7 @@ function compile(path,overrides={}) {
  new Function('require','module','exports',out)(name=>overrides[name]??nativeRequire(name),m,m.exports);
  return m.exports;
 }
-const course=compile('app/course.ts'),data=compile('app/case-study-data.ts',{'./course':course}),service=compile('app/case-study-service.ts');
+const course=compile('app/course.ts'),data=compile('app/case-study-data.ts',{'./course':course,'./practicum-lesson21-data':compile('app/practicum-lesson21-data.ts',{'./course':course})}),service=compile('app/case-study-service.ts');
 const Component=compile('app/case-study.tsx',{'./case-study-service':service}).default,version=compile('app/content-version.ts');
 const exercise=data.lesson11Case,publicCourse=data.attachDefaultCaseStudy(structuredClone(course.initialCourse),'main');
 course.hideAnswerKeys(publicCourse);

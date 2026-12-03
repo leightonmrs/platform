@@ -12,10 +12,10 @@ export type SelfCheckQuestion = SelfCheckQuestionBase & (
 export type SelfCheckAnswer = number | number[] | string;
 export type SelfCheckStage = { id: string; title: string; body: string; image?: SelfCheckImage; nextLabel?: string; table?: { headers: string[]; rows: string[][] }; questions: SelfCheckQuestion[] };
 export type SelfCheck = { id: string; title: string; subtitle: string; instructions: string; closing: string; durationLabel?: string; reviewImage?: SelfCheckImage; stages: SelfCheckStage[] };
-export type CaseQuestion = { id: string; number: number; prompt: string; modelAnswer?: string };
-export type CaseStage = { id: string; title: string; body: string; table?: { headers: string[]; rows: string[][] }; rule?: string; questions: CaseQuestion[] };
-export type CaseSolution = { introduction: string; report: string; physician: string; checklist: string };
-export type CaseStudy = { id: string; title: string; subtitle: string; introduction: string; stages: CaseStage[]; solution?: CaseSolution };
+export type CaseQuestion = { id: string; number: number; prompt: string; choices?: string[]; correctChoice?: number; criterion?: string; modelAnswer?: string };
+export type CaseStage = { id: string; title: string; body: string; tableCaption?: string; table?: { headers: string[]; rows: string[][] }; rule?: string; questions: CaseQuestion[] };
+export type CaseSolution = { introduction: string; report?: string; physician?: string; checklist?: string };
+export type CaseStudy = { id: string; title: string; subtitle: string; introduction: string; format?: 'case' | 'practicum'; instructions?: string; stages: CaseStage[]; solution?: CaseSolution };
 export type Lesson = { selfCheck?: SelfCheck | null; caseStudy?: CaseStudy | null; id: string; title: string; type: 'reading' | 'video' | 'quiz'; minutes: number; body: string; videoUrl: string; videoAutoplay?: boolean; resources: Resource[]; questions: Question[] };
 export type Module = { id: string; title: string; description: string; lessons: Lesson[] };
 export const PLATFORM_NAME = 'Институт Лабораторной Медицины КАМЛАБ';
@@ -87,7 +87,7 @@ export function hideAnswerKeys(course: Course) {
  for(const lesson of allLessons(course)){
   lesson.questions=lesson.questions.map(({correct,explanation,...rest})=>rest as Question);
   if(lesson.selfCheck){delete lesson.selfCheck.reviewImage;for(const stage of lesson.selfCheck.stages)stage.questions=stage.questions.map(q=>{const {correct,explanation,rubric,...rest}=q as SelfCheckQuestion&{correct?:unknown;rubric?:unknown};return rest as SelfCheckQuestion;});}
-  if(lesson.caseStudy){delete lesson.caseStudy.solution;for(const stage of lesson.caseStudy.stages)stage.questions=stage.questions.map(({modelAnswer,...rest})=>rest);}
+  if(lesson.caseStudy){delete lesson.caseStudy.solution;for(const stage of lesson.caseStudy.stages)stage.questions=stage.questions.map(({modelAnswer,correctChoice,criterion,...rest})=>rest);}
  }
  return course;
 }

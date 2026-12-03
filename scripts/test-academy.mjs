@@ -221,7 +221,7 @@ const movedState=(await request('state')).data;
 check(movedState.course.modules[0].lessons.at(-1).id==='l3'&&movedState.course.modules[0].lessons.at(-2).id==='custom-tube-lesson','legacy live course moves lesson after existing custom lessons');
 check(JSON.stringify(movedState.course.modules[0].lessons.at(-1))===JSON.stringify(preservedLesson),'moving retains full lesson content, video, resources and self-check');
 const persistedLayout=await database.prepare('SELECT data FROM courses WHERE id=?').bind('main').first();
-check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===1,'move persists in D1 as a versioned content update');
+check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===2,'move persists in D1 as a versioned content update');
 const learnerAfterMove=(await request('state','GET',undefined,student)).data;
 check(learnerAfterMove.notes.l3==='Заметка до переноса'&&learnerAfterMove.completed.includes('l3'),'moving preserves personal notes and completed status');
 check((await request('self-check?lessonId=l3','GET',undefined,student)).data.history.length===variantHistoryBefore.length,'moving preserves self-check attempts');
@@ -253,6 +253,35 @@ check((await request('self-check?lessonId='+fluorescenceId)).data.latest===null,
 const fluorescenceSave=(await request('state')).data;
 check((await request('course','PUT',{course:fluorescenceSave.course,revision:fluorescenceSave.revision})).status===200,'author saves source images with the exercise');
 check((await request('self-check?lessonId='+fluorescenceId,'GET',undefined,student)).data.history.length===1,'unchanged author save retains fluorescence attempt history');
+
+// Lesson 2.1 practicum: three written responses and a selected journal wording.
+const practicumLessonId='pcr-sample-journey-identification',practicumState=(await request('state')).data;
+const practicumLesson=practicumState.course.modules[1].lessons.find(l=>l.id===practicumLessonId);
+check(practicumLesson?.title==='Путь образца и идентификация'&&practicumLesson.caseStudy.format==='practicum','lesson 2.1 exists in module two with the document practicum');
+const practicePublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===practicumLessonId).caseStudy;
+check(!practicePublic.solution&&practicePublic.stages.every(s=>s.questions.every(q=>!('modelAnswer'in q)&&!('correctChoice'in q)&&!('criterion'in q))),'practicum models, correct choice and criteria stay hidden before submission');
+const practiceEmpty=(await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data;
+check(practiceEmpty.latest===null&&practiceEmpty.history.length===0,'first practicum visit reveals no worked solution');
+const practiceAnswers={'practice21-q1':'12:10, Н-214. Р-17 → А-44 → Б-079 → Н-214.','practice21-q2':'Нужна запись о разделении материала, соседство не устанавливает источник.','practice21-q3':'Связаться с принимающим участком и проверить запись о получении Б-094.'};
+const practiceChoices={'practice21-q3':2};
+check((await request('case-study','POST',{lessonId:practicumLessonId,version:practiceEmpty.version,answers:practiceAnswers},student)).status===400,'written next step alone cannot replace the required journal choice');
+check((await request('case-study','POST',{lessonId:practicumLessonId,version:practiceEmpty.version,answers:{...practiceAnswers,'practice21-q2':' '},selections:practiceChoices},student)).status===400,'all three written practicum responses are required');
+check((await request('case-study','POST',{lessonId:practicumLessonId,version:practiceEmpty.version,answers:practiceAnswers,selections:{'practice21-q3':3}},student)).status===400,'invalid choice index rejected server-side');
+check((await request('case-study','POST',{lessonId:practicumLessonId,version:practiceEmpty.version,answers:practiceAnswers,selections:practiceChoices},{})).status===401,'practicum submission requires sign-in');
+const practiceResult=await request('case-study','POST',{lessonId:practicumLessonId,version:practiceEmpty.version,answers:practiceAnswers,selections:{...practiceChoices,extra:1}},student);
+check(practiceResult.status===201&&practiceResult.data.review.length===3&&practiceResult.data.review.every(r=>r.modelAnswer&&r.criterion),'complete practicum unlocks all three source models and criteria');
+check(practiceResult.data.selections['practice21-q3']===2&&!('extra'in practiceResult.data.selections)&&!('score'in practiceResult.data),'chosen wording is saved without inventing points for written reasoning');
+const practiceReload=(await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data;
+check(practiceReload.latest.answers['practice21-q3']===practiceAnswers['practice21-q3']&&practiceReload.latest.selections['practice21-q3']===2,'written response and selected wording restore after reload');
+check((await request('case-study?lessonId='+practicumLessonId)).data.latest===null,'practicum solutions are isolated by user');
+check((await request('case-study?lessonId='+practicumLessonId+'&submissionId='+practiceResult.data.id)).status===404,'another user cannot read a known practicum submission ID');
+const practiceRetry=await request('case-study','POST',{lessonId:practicumLessonId,version:practiceEmpty.version,answers:practiceAnswers,selections:{'practice21-q3':0}},student);
+check(practiceRetry.status===201&&practiceRetry.data.review[2].correctChoice===2&&(await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data.history.length===2,'retry saves the selected wording and retains the source answer for comparison');
+check((await request('case-study?lessonId='+practicumLessonId+'&submissionId='+practiceResult.data.id,'GET',undefined,student)).data.latest.selections['practice21-q3']===2,'earlier practicum solutions remain independently accessible');
+const practiceSave=(await request('state')).data;
+check((await request('course','PUT',{course:practiceSave.course,revision:practiceSave.revision})).status===200,'author save accepts practicum format, choices and criteria');
+check((await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data.history.length===2,'unchanged author save preserves practicum history');
+check((await request('state')).data.course.modules.flatMap(m=>m.lessons).filter(l=>l.id===practicumLessonId).length===1,'repeated course loads do not duplicate the new lesson');
 
 console.log(`${checks} smoke checks passed.`);
 

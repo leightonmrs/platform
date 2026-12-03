@@ -1,6 +1,6 @@
 import { allLessons } from '../../course';
 import { db,json,fail,identity,sameOrigin,accessibleCourse,idValid } from '../../server';
-import { validateCaseAnswers } from '../../case-study-service';
+import { validateCaseAnswers,validateCaseSelections } from '../../case-study-service';
 import { contentVersion } from '../../content-version';
 
 async function context(req:Request, lessonId:unknown) {
@@ -13,12 +13,13 @@ async function context(req:Request, lessonId:unknown) {
 }
 type Context = Awaited<ReturnType<typeof context>>;
 function result(c:Context,row:any) {
- return {id:row.id,createdAt:row.created_at,answers:JSON.parse(row.answers),
-  review:c.exercise.stages.flatMap(s=>s.questions).map(q=>({id:q.id,modelAnswer:q.modelAnswer})),solution:c.exercise.solution};
+ const stored=JSON.parse(row.answers),v2=stored.schema===2;
+ return {id:row.id,createdAt:row.created_at,answers:v2?stored.answers:stored,selections:v2?stored.selections:{},
+  review:c.exercise.stages.flatMap(s=>s.questions).map(q=>({id:q.id,modelAnswer:q.modelAnswer,criterion:q.criterion,correctChoice:q.correctChoice})),solution:c.exercise.solution};
 }
 function handle(e:unknown) {
  if(e instanceof Error) {
-  if(e.message==='INCOMPLETE_CASE') return json({error:'Напишите ответ на каждый вопрос, прежде чем отправить решение.'},400);
+  if(e.message==='INCOMPLETE_CASE') return json({error:'Заполните все ответы и выберите вариант там, где это требуется.'},400);
   if(e.message==='LONG_CASE_ANSWER') return json({error:'Ответ на один вопрос должен содержать не более 8000 символов.'},400);
   if(e instanceof SyntaxError) return json({error:'Не удалось прочитать запрос.'},400);
  }
@@ -42,8 +43,9 @@ export async function POST(req:Request) {try {
  const input=JSON.parse(raw);
  const c=await context(req,input?.lessonId);
  if(input?.version!==c.version) return json({error:'Условия задачи обновились. Скопируйте свои ответы и обновите страницу перед отправкой.'},409);
- const answers=validateCaseAnswers(c.exercise,input?.answers),id=crypto.randomUUID(),createdAt=new Date().toISOString();
+ const answers=validateCaseAnswers(c.exercise,input?.answers),selections=validateCaseSelections(c.exercise,input?.selections),id=crypto.randomUUID(),createdAt=new Date().toISOString();
+ const stored=Object.keys(selections).length?{schema:2,answers,selections}:answers;
  await db().prepare('INSERT INTO case_submissions (id,user_id,course_id,lesson_id,case_id,version,answers,created_at) VALUES (?,?,?,?,?,?,?,?)')
-  .bind(id,c.user.userId,c.courseId,c.lessonId,c.exercise.id,c.version,JSON.stringify(answers),createdAt).run();
- return json(result(c,{id,created_at:createdAt,answers:JSON.stringify(answers)}),201);
+  .bind(id,c.user.userId,c.courseId,c.lessonId,c.exercise.id,c.version,JSON.stringify(stored),createdAt).run();
+ return json(result(c,{id,created_at:createdAt,answers:JSON.stringify(stored)}),201);
  }catch(e){return handle(e);}}
