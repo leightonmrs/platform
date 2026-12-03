@@ -316,6 +316,37 @@ check((await request('course','PUT',{course:materialSave.course,revision:materia
 check((await request('self-check?lessonId='+materialId,'GET',undefined,student)).data.history.length===3,'unchanged author save retains lesson 2.2 attempt history');
 check((await request('case-study?lessonId='+practicumLessonId,'GET',undefined,student)).data.history.length===2,'lesson 2.1 practicum history remains intact');
 
+// Lesson 2.3 retains its author-created stable lesson ID.
+const transportId='31bb1760-6dc2-490e-99b0-b4cea78d2cf1';
+const transportFixture=(await request('state')).data;
+transportFixture.course.modules[1].lessons.splice(2,0,{...structuredClone(transportFixture.course.modules[1].lessons[0]),id:transportId,title:'Доставка, хранение и критерии приемки',body:'Авторский конспект о доставке',videoUrl:'https://example.test/transport23.mp4',selfCheck:undefined,caseStudy:undefined});
+check((await request('course','PUT',{course:transportFixture.course,revision:transportFixture.revision})).status===200,'existing lesson 2.3 fixture saves without altering the programme');
+const transportLesson=(await request('state')).data.course.modules[1].lessons.find(l=>l.id===transportId),transportExercise=transportLesson.selfCheck;
+check(transportExercise?.id==='pcr-lesson-2-3'&&transportLesson.body==='Авторский конспект о доставке'&&transportLesson.videoUrl.endsWith('transport23.mp4'),'lesson 2.3 receives self-check and retains its materials');
+const transportPublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===transportId).selfCheck;
+check(transportPublic.stages[0].questions.length===7&&transportPublic.stages[0].questions.every(q=>!('correct'in q)&&!('explanation'in q)),'lesson 2.3 answer keys and explanations are hidden initially');
+check((await request('self-check?lessonId='+transportId,'GET',undefined,student)).data.latest===null,'first lesson 2.3 visit reveals no worked answers');
+const transportAnswers={'pcr23-q1':1,'pcr23-q2':2,'pcr23-q3':0,'pcr23-q4':2,'pcr23-q5':1,'pcr23-q6':0,'pcr23-q7':2};
+const transportIncomplete={...transportAnswers};delete transportIncomplete['pcr23-q7'];
+check((await request('self-check','POST',{lessonId:transportId,answers:transportIncomplete},student)).status===400,'all seven delivery questions are required');
+check((await request('self-check','POST',{lessonId:transportId,answers:{...transportAnswers,'pcr23-q2':3}},student)).status===400,'invalid delivery choice is rejected');
+check((await request('self-check','POST',{lessonId:transportId,answers:transportAnswers},{})).status===401,'delivery self-check requires sign-in to submit');
+const transportResult=await request('self-check','POST',{lessonId:transportId,answers:{...transportAnswers,extra:0}},student);
+check(transportResult.status===200&&transportResult.data.correct===7&&transportResult.data.total===7&&transportResult.data.score===100&&transportResult.data.message===transportExercise.resultMessages[0].text,'source key earns seven points and the exact perfect-score recommendation');
+check(transportResult.data.review.length===7&&transportResult.data.review.every((q,i)=>q.explanation===transportExercise.stages[0].questions[i].explanation)&&!('extra'in transportResult.data.answers),'completed delivery self-check reveals all seven source explanations');
+const transportRestored=(await request('self-check?lessonId='+transportId,'GET',undefined,student)).data;
+check(transportRestored.latest.answers['pcr23-q2']===2&&transportRestored.latest.message===transportResult.data.message&&transportRestored.history.length===1,'delivery answers, score and feedback restore on reopening');
+check((await request('self-check?lessonId='+transportId)).data.latest===null,'delivery results remain private to the learner');
+const transportMiddle=await request('self-check','POST',{lessonId:transportId,answers:{...transportAnswers,'pcr23-q1':0,'pcr23-q2':0}},student);
+check(transportMiddle.data.correct===5&&transportMiddle.data.message===transportExercise.resultMessages[1].text,'five delivery points select the middle source recommendation');
+const transportLow=await request('self-check','POST',{lessonId:transportId,answers:{...transportAnswers,'pcr23-q1':0,'pcr23-q2':0,'pcr23-q3':1}},student);
+check(transportLow.data.correct===4&&transportLow.data.message===transportExercise.resultMessages[2].text,'four delivery points select the source revision recommendation');
+const transportHistory=(await request('self-check?lessonId='+transportId,'GET',undefined,student)).data;
+check(transportHistory.history.length===3&&transportHistory.bestScore===100,'delivery retries retain history and best score');
+const transportSave=(await request('state')).data;
+check((await request('course','PUT',{course:transportSave.course,revision:transportSave.revision})).status===200&&(await request('self-check?lessonId='+transportId,'GET',undefined,student)).data.history.length===3,'author save preserves delivery exercise and attempt history');
+check((await request('self-check?lessonId='+materialId,'GET',undefined,student)).data.history.length===3,'adding delivery self-check preserves lesson 2.2 history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

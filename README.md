@@ -26,6 +26,8 @@ The lesson “Путь образца и идентификация” includes 
 
 The existing lesson “Выбор материала для исследования” (`aa92f672-2ae1-483c-95e9-71a90a1f8498`) includes seven single-choice questions from the lesson 2.2 self-check document. Each correct answer earns one point, for a maximum of 7. After submission, learners see all seven source explanations and the original recommendation for scores 7, 5–6 or 0–4. Private attempts, retries and the best score use the existing self-check storage. The default attaches only when the main-course lesson has no saved exercise, preserving lesson text, video and explicit author removal. Optional score-based messages survive validated author export/import; older exercise versions and response formats stay unchanged.
 
+The lesson “Доставка, хранение и критерии приемки” (`31bb1760-6dc2-490e-99b0-b4cea78d2cf1`) includes the seven single-choice questions and explanations from the lesson 2.3 document. The existing self-check flow awards up to 7 points, shows the original recommendation for scores 7, 5–6 or 0–4, saves private attempts and supports retries. It attaches to the existing lesson without replacing teaching materials or author customizations. No storage or grading changes are required.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -38,6 +40,7 @@ node scripts/test-self-check-lesson12.mjs
 node scripts/test-self-check-lesson13.mjs
 node scripts/test-self-check-lesson14.mjs
 node scripts/test-self-check-lesson22.mjs
+node scripts/test-self-check-lesson23.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

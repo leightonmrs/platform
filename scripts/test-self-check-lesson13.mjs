@@ -9,7 +9,7 @@ function compile(path,overrides={}){const out=ts.transpileModule(readFileSync(pa
 const course=compile('app/course.ts'),flow=compile('app/self-check-flow.ts'),version=compile('app/content-version.ts');
 const service=compile('app/self-check-service.ts',{'./self-check-flow':flow,'./content-version':version});
 const data13=compile('app/self-check-lesson13-data.ts'),exercise=data13.lesson13SelfCheck;
-const data=compile('app/self-check-data.ts',{'./course':course,'./self-check-lesson22-data':compile('app/self-check-lesson22-data.ts'),'./self-check-lesson14-data':compile('app/self-check-lesson14-data.ts'),'./self-check-lesson12-data':compile('app/self-check-lesson12-data.ts'),'./self-check-lesson13-data':data13});
+const data=compile('app/self-check-data.ts',{'./course':course,'./self-check-lesson23-data':compile('app/self-check-lesson23-data.ts'),'./self-check-lesson22-data':compile('app/self-check-lesson22-data.ts'),'./self-check-lesson14-data':compile('app/self-check-lesson14-data.ts'),'./self-check-lesson12-data':compile('app/self-check-lesson12-data.ts'),'./self-check-lesson13-data':data13});
 const Component=compile('app/self-check.tsx',{'./self-check-flow':flow}).default;
 const answers={'pcr13-q1':[3,2,0,1],'pcr13-q2':1,'pcr13-q3':0,'pcr13-q4':2,'pcr13-q5':'Качественная ОТ-ПЦР с конечной регистрацией.'};
 let checks=0;function check(ok,label){assert.ok(ok,label);checks++;console.log('PASS',label);}
