@@ -378,6 +378,37 @@ const zonesSave=(await request('state')).data;
 check((await request('course','PUT',{course:zonesSave.course,revision:zonesSave.revision})).status===200&&(await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data.history.length===3,'author save retains laboratory-layout exercise and attempt history');
 check((await request('self-check?lessonId='+transportId,'GET',undefined,student)).data.history.length===3,'adding laboratory-layout self-check preserves delivery self-check history');
 
+// The author renamed stable lesson l5 to the lesson 3.1 title.
+const eluateId='l5',eluateFixture=(await request('state')).data;
+const eluateEdited=eluateFixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===eluateId);
+eluateEdited.title='От первичной пробирки до элюата';eluateEdited.body='Сохранённый конспект о выделении';eluateEdited.videoUrl='https://example.test/eluate31.mp4';
+check((await request('course','PUT',{course:eluateFixture.course,revision:eluateFixture.revision})).status===200,'author-renamed lesson 3.1 keeps its existing stable ID');
+const eluateLesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===eluateId),eluateExercise=eluateLesson.selfCheck;
+check(eluateExercise?.id==='pcr-lesson-3-1'&&eluateLesson.body==='Сохранённый конспект о выделении'&&eluateLesson.videoUrl.endsWith('eluate31.mp4'),'eluate self-check preserves the existing lesson materials');
+const eluatePublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===eluateId).selfCheck;
+check(eluatePublic.stages[0].questions.length===7&&eluatePublic.stages[0].questions.every(q=>!('correct'in q)&&!('explanation'in q)),'eluate questions omit source keys and explanations before submission');
+check((await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data.latest===null,'first eluate visit reveals no answers');
+const eluateAnswers={'pcr31-q1':0,'pcr31-q2':2,'pcr31-q3':1,'pcr31-q4':0,'pcr31-q5':1,'pcr31-q6':2,'pcr31-q7':0};
+const eluateIncomplete={...eluateAnswers};delete eluateIncomplete['pcr31-q7'];
+check((await request('self-check','POST',{lessonId:eluateId,answers:eluateIncomplete},student)).status===400,'eluate submission requires all seven responses');
+check((await request('self-check','POST',{lessonId:eluateId,answers:{...eluateAnswers,'pcr31-q2':3}},student)).status===400,'invalid eluate choice is rejected');
+check((await request('self-check','POST',{lessonId:eluateId,answers:eluateAnswers},{})).status===401,'eluate submission requires sign-in');
+const eluateResult=await request('self-check','POST',{lessonId:eluateId,answers:{...eluateAnswers,extra:2}},student);
+check(eluateResult.status===200&&eluateResult.data.correct===7&&eluateResult.data.total===7&&eluateResult.data.score===100&&eluateResult.data.message===eluateExercise.resultMessages[0].text,'source eluate key earns seven points and the exact recommendation');
+check(eluateResult.data.review.length===7&&eluateResult.data.review.every((q,i)=>q.explanation===eluateExercise.stages[0].questions[i].explanation)&&!('extra'in eluateResult.data.answers),'eluate submission reveals all seven source explanations');
+const eluateRestored=(await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data;
+check(eluateRestored.latest.answers['pcr31-q5']===1&&eluateRestored.latest.message===eluateResult.data.message&&eluateRestored.history.length===1,'eluate answers and feedback restore on reopening');
+check((await request('self-check?lessonId='+eluateId)).data.latest===null,'eluate attempts remain private to the learner');
+const eluateMiddle=await request('self-check','POST',{lessonId:eluateId,answers:{...eluateAnswers,'pcr31-q1':1,'pcr31-q2':0}},student);
+check(eluateMiddle.data.correct===5&&eluateMiddle.data.message===eluateExercise.resultMessages[1].text,'five eluate points select the middle recommendation');
+const eluateLow=await request('self-check','POST',{lessonId:eluateId,answers:{...eluateAnswers,'pcr31-q1':1,'pcr31-q2':0,'pcr31-q3':0}},student);
+check(eluateLow.data.correct===4&&eluateLow.data.message===eluateExercise.resultMessages[2].text,'four eluate points select the revision recommendation');
+const eluateHistory=(await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data;
+check(eluateHistory.history.length===3&&eluateHistory.bestScore===100,'eluate retries retain earlier attempts and the best score');
+const eluateSave=(await request('state')).data;
+check((await request('course','PUT',{course:eluateSave.course,revision:eluateSave.revision})).status===200&&(await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data.history.length===3,'author save retains eluate self-check and attempt history');
+check((await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data.history.length===3,'eluate self-check leaves laboratory-layout attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

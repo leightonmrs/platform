@@ -30,6 +30,8 @@ The lesson “Доставка, хранение и критерии прием�
 
 The existing lesson about PCR laboratory layout (`f0a164d6-1472-44b9-be35-a2b0c1d74d42`) includes seven single-choice questions from the lesson 2.4 document. It uses the same private self-check flow: a maximum of 7 points, post-submission explanations, the three original score recommendations, saved attempts and retries. Lesson media, text, ordering and other exercises remain intact.
 
+The author-renamed lesson “От первичной пробирки до элюата” (stable ID `l5`) includes the seven questions, explanations and score recommendations from lesson 3.1. Learners select one answer per question and submit to receive up to 7 points, review every answer and retry. Responses and history use the existing private, versioned self-check storage. The default preserves the current lesson text, video, attachments and author overrides.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -44,6 +46,7 @@ node scripts/test-self-check-lesson14.mjs
 node scripts/test-self-check-lesson22.mjs
 node scripts/test-self-check-lesson23.mjs
 node scripts/test-self-check-lesson24.mjs
+node scripts/test-self-check-lesson31.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
