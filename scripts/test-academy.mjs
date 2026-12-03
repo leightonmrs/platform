@@ -347,6 +347,37 @@ const transportSave=(await request('state')).data;
 check((await request('course','PUT',{course:transportSave.course,revision:transportSave.revision})).status===200&&(await request('self-check?lessonId='+transportId,'GET',undefined,student)).data.history.length===3,'author save preserves delivery exercise and attempt history');
 check((await request('self-check?lessonId='+materialId,'GET',undefined,student)).data.history.length===3,'adding delivery self-check preserves lesson 2.2 history');
 
+// Lesson 2.4 attaches to the existing laboratory-layout lesson.
+const zonesId='f0a164d6-1472-44b9-be35-a2b0c1d74d42';
+const zonesFixture=(await request('state')).data;
+zonesFixture.course.modules[1].lessons.splice(3,0,{...structuredClone(zonesFixture.course.modules[1].lessons[0]),id:zonesId,title:'Как устроена ПЦР-лаборатория',body:'Авторский конспект о зонах',videoUrl:'https://example.test/laboratory24.mp4',selfCheck:undefined,caseStudy:undefined});
+check((await request('course','PUT',{course:zonesFixture.course,revision:zonesFixture.revision})).status===200,'existing laboratory-layout lesson fixture saves without changing other lessons');
+const zonesLesson=(await request('state')).data.course.modules[1].lessons.find(l=>l.id===zonesId),zonesExercise=zonesLesson.selfCheck;
+check(zonesExercise?.id==='pcr-lesson-2-4'&&zonesLesson.body==='Авторский конспект о зонах'&&zonesLesson.videoUrl.endsWith('laboratory24.mp4'),'laboratory-layout self-check preserves authored text and video');
+const zonesPublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===zonesId).selfCheck;
+check(zonesPublic.stages[0].questions.length===7&&zonesPublic.stages[0].questions.every(q=>!('correct'in q)&&!('explanation'in q)),'laboratory-layout questions do not expose keys or explanations initially');
+check((await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data.latest===null,'first laboratory-layout visit reveals no worked answers');
+const zonesAnswers={'pcr24-q1':1,'pcr24-q2':0,'pcr24-q3':2,'pcr24-q4':1,'pcr24-q5':2,'pcr24-q6':0,'pcr24-q7':1};
+const zonesIncomplete={...zonesAnswers};delete zonesIncomplete['pcr24-q7'];
+check((await request('self-check','POST',{lessonId:zonesId,answers:zonesIncomplete},student)).status===400,'all seven laboratory-layout questions are required');
+check((await request('self-check','POST',{lessonId:zonesId,answers:{...zonesAnswers,'pcr24-q2':3}},student)).status===400,'out-of-range laboratory-layout choice is rejected');
+check((await request('self-check','POST',{lessonId:zonesId,answers:zonesAnswers},{})).status===401,'laboratory-layout submission requires sign-in');
+const zonesResult=await request('self-check','POST',{lessonId:zonesId,answers:{...zonesAnswers,extra:0}},student);
+check(zonesResult.status===200&&zonesResult.data.correct===7&&zonesResult.data.total===7&&zonesResult.data.score===100&&zonesResult.data.message===zonesExercise.resultMessages[0].text,'source laboratory key earns seven points and its original recommendation');
+check(zonesResult.data.review.length===7&&zonesResult.data.review.every((q,i)=>q.explanation===zonesExercise.stages[0].questions[i].explanation)&&!('extra'in zonesResult.data.answers),'submission reveals all seven laboratory source explanations');
+const zonesRestored=(await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data;
+check(zonesRestored.latest.answers['pcr24-q2']===0&&zonesRestored.latest.message===zonesResult.data.message&&zonesRestored.history.length===1,'laboratory-layout responses and feedback restore after reopening');
+check((await request('self-check?lessonId='+zonesId)).data.latest===null,'laboratory-layout results remain private to the learner');
+const zonesMiddle=await request('self-check','POST',{lessonId:zonesId,answers:{...zonesAnswers,'pcr24-q1':0,'pcr24-q2':1}},student);
+check(zonesMiddle.data.correct===5&&zonesMiddle.data.message===zonesExercise.resultMessages[1].text,'five laboratory points select the middle recommendation');
+const zonesLow=await request('self-check','POST',{lessonId:zonesId,answers:{...zonesAnswers,'pcr24-q1':0,'pcr24-q2':1,'pcr24-q3':0}},student);
+check(zonesLow.data.correct===4&&zonesLow.data.message===zonesExercise.resultMessages[2].text,'four laboratory points select the revision recommendation');
+const zonesHistory=(await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data;
+check(zonesHistory.history.length===3&&zonesHistory.bestScore===100,'laboratory retries retain history and best score');
+const zonesSave=(await request('state')).data;
+check((await request('course','PUT',{course:zonesSave.course,revision:zonesSave.revision})).status===200&&(await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data.history.length===3,'author save retains laboratory-layout exercise and attempt history');
+check((await request('self-check?lessonId='+transportId,'GET',undefined,student)).data.history.length===3,'adding laboratory-layout self-check preserves delivery self-check history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

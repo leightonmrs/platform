@@ -28,6 +28,8 @@ The existing lesson “Выбор материала для исследован
 
 The lesson “Доставка, хранение и критерии приемки” (`31bb1760-6dc2-490e-99b0-b4cea78d2cf1`) includes the seven single-choice questions and explanations from the lesson 2.3 document. The existing self-check flow awards up to 7 points, shows the original recommendation for scores 7, 5–6 or 0–4, saves private attempts and supports retries. It attaches to the existing lesson without replacing teaching materials or author customizations. No storage or grading changes are required.
 
+The existing lesson about PCR laboratory layout (`f0a164d6-1472-44b9-be35-a2b0c1d74d42`) includes seven single-choice questions from the lesson 2.4 document. It uses the same private self-check flow: a maximum of 7 points, post-submission explanations, the three original score recommendations, saved attempts and retries. Lesson media, text, ordering and other exercises remain intact.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -41,6 +43,7 @@ node scripts/test-self-check-lesson13.mjs
 node scripts/test-self-check-lesson14.mjs
 node scripts/test-self-check-lesson22.mjs
 node scripts/test-self-check-lesson23.mjs
+node scripts/test-self-check-lesson24.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
