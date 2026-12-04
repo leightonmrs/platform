@@ -409,6 +409,40 @@ const eluateSave=(await request('state')).data;
 check((await request('course','PUT',{course:eluateSave.course,revision:eluateSave.revision})).status===200&&(await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data.history.length===3,'author save retains eluate self-check and attempt history');
 check((await request('self-check?lessonId='+zonesId,'GET',undefined,student)).data.history.length===3,'eluate self-check leaves laboratory-layout attempts intact');
 
+// Stable lesson l6 is the author-renamed internal-control lesson.
+const icLessonId='l6',icFixture=(await request('state')).data;
+const icEdited=icFixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===icLessonId);
+icEdited.title='Внутренний контроль и ингибирование';icEdited.body='Авторский конспект о ВК';icEdited.videoUrl='https://example.test/internal32.mp4';const icResources=JSON.stringify(icEdited.resources);
+check((await request('course','PUT',{course:icFixture.course,revision:icFixture.revision})).status===200,'internal-control lesson retains its existing stable ID');
+const icLesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===icLessonId),icExercise=icLesson.selfCheck;
+check(icExercise?.id==='pcr-lesson-3-2'&&icLesson.body==='Авторский конспект о ВК'&&icLesson.videoUrl.endsWith('internal32.mp4')&&JSON.stringify(icLesson.resources)===icResources,'internal-control exercise preserves authored lesson content and existing resource links');
+const icPublic=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===icLessonId).selfCheck;
+check(icPublic.stages.length===2&&icPublic.stages.flatMap(s=>s.questions).length===7&&icPublic.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'internal-control learner state retains two stages while hiding the key and explanations');
+check(icPublic.stages[1].questions[1].image.url==='/self-check/pcr-internal-control-lesson-3-2.png','source graph remains attached to question six');
+check(icPublic.reading.length===2&&icPublic.reading.every(r=>r.url.startsWith('https://')),'both document reading links survive learner transport');
+check((await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data.latest===null,'first internal-control visit reveals no worked answers');
+const icAnswers={'pcr32-q1':1,'pcr32-q2':2,'pcr32-q3':0,'pcr32-q4':1,'pcr32-q5':0,'pcr32-q6':2,'pcr32-q7':2};
+const icIncomplete={...icAnswers};delete icIncomplete['pcr32-q6'];
+check((await request('self-check','POST',{lessonId:icLessonId,answers:icIncomplete},student)).status===400,'graph question must be answered before submission');
+check((await request('self-check','POST',{lessonId:icLessonId,answers:{...icAnswers,'pcr32-q6':3}},student)).status===400,'invalid graph choice is rejected');
+check((await request('self-check','POST',{lessonId:icLessonId,answers:icAnswers},{})).status===401,'internal-control submission requires sign-in');
+const icResult=await request('self-check','POST',{lessonId:icLessonId,answers:{...icAnswers,extra:1}},student);
+check(icResult.status===200&&icResult.data.correct===7&&icResult.data.total===7&&icResult.data.score===100&&icResult.data.message===icExercise.resultMessages[0].text,'source internal-control key earns seven points and the exact source recommendation');
+const icQuestions=icExercise.stages.flatMap(s=>s.questions);
+check(icResult.data.review.length===7&&icResult.data.review.every((q,i)=>q.explanation===icQuestions[i].explanation)&&!('extra'in icResult.data.answers),'complete internal-control attempt reveals all seven source explanations');
+const icRestored=(await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data;
+check(icRestored.latest.answers['pcr32-q6']===2&&icRestored.latest.message===icResult.data.message&&icRestored.history.length===1,'internal-control answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+icLessonId)).data.latest===null,'internal-control results remain user-private');
+const icWrongGraph=await request('self-check','POST',{lessonId:icLessonId,answers:{...icAnswers,'pcr32-q6':0}},student);
+check(icWrongGraph.data.correct===6&&icWrongGraph.data.review[5].isCorrect===false&&icWrongGraph.data.review[5].correct===2,'incorrect graph interpretation loses exactly one point and reveals the source answer');
+const icLow=await request('self-check','POST',{lessonId:icLessonId,answers:{...icAnswers,'pcr32-q1':0,'pcr32-q2':0,'pcr32-q3':1}},student);
+check(icLow.data.correct===4&&icLow.data.message===icExercise.resultMessages[2].text,'four internal-control points select the source revision recommendation');
+const icHistory=(await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data;
+check(icHistory.history.length===3&&icHistory.bestScore===100,'internal-control retries retain history and best score');
+const icSave=(await request('state')).data;
+check((await request('course','PUT',{course:icSave.course,revision:icSave.revision})).status===200&&(await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data.history.length===3,'author save retains graph, reading links and versioned attempt history');
+check((await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data.history.length===3,'internal-control exercise leaves lesson 3.1 attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

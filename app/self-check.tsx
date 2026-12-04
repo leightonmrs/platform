@@ -39,6 +39,7 @@ export default function SelfCheck({exercise,lessonId,courseId,signedIn,onReading
    <div className="self-check-navigation"><button className="button button-secondary" disabled={stageIndex===0||busy} onClick={()=>move(stageIndex-1)}>Назад</button>{stageIndex<exercise.stages.length-1?<button className="button button-primary" disabled={!stageDone(stage)||busy} onClick={()=>move(stageIndex+1)}>{stage.nextLabel??(stageIndex===0?'Открыть данные контролей':'Открыть повторную серию')}</button>:signedIn?<button className="button button-primary" disabled={questions.some(q=>!isSelfCheckAnswered(q,answers[q.id]))||busy} onClick={submit}>{busy?<LoaderCircle className="spin" size={17}/>:<CheckCheck size={17}/>}Завершить и проверить</button>:<a className="button button-primary" href={'/signin-with-chatgpt?return_to='+encodeURIComponent(`/?course=${courseId}#lesson/${lessonId}`)} target="_top"><LogIn size={16}/>Войти и сохранить результат</a>}</div>
    <div className="self-check-help"><span>Ответы и комментарии появятся после завершения попытки.</span><button className="text-button" onClick={onReading}><BookOpen size={16}/>Открыть материал урока</button></div>
   </>}
+  {exercise.reading?.length? <section className="self-check-reading"><h3>Дополнительное чтение</h3><ul>{exercise.reading.map((item,i)=><li key={i}><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a></li>)}</ul></section>:null}
   {history.length>0&&<section className="self-check-history"><h3><History size={19}/>Мои попытки</h3><div className="table-wrap"><table><thead><tr><th>Дата</th><th>Верных заданий</th><th>Результат</th></tr></thead><tbody>{history.map(a=><tr key={a.id}><td>{new Date(a.createdAt).toLocaleString('ru-RU')}</td><td>{a.correct} из {a.total}</td><td>{a.score}%</td></tr>)}</tbody></table></div></section>}
  </div>;
 }
@@ -51,7 +52,7 @@ function Question({question:q,selected,onSelect,disabled,feedback}:{question:Sel
   :letters[feedback.correct];
  return <fieldset className={`self-check-question ${state}`} disabled={disabled||!!feedback}>
   <legend><span>{q.number}.</span>{q.prompt}</legend>
-  {q.image&&<figure className="self-check-figure"><img src={q.image.url} alt={q.image.alt}/><figcaption>{q.image.caption}</figcaption></figure>}
+  {q.image&&<ImageFigure image={q.image}/>}
   {q.kind==='open'?<div className="self-check-written"><label htmlFor={`self-${q.id}`}>{feedback?'Ваш письменный ответ':'Ваш ответ'}</label><textarea id={`self-${q.id}`} rows={5} maxLength={SELF_CHECK_TEXT_LIMIT} value={typeof selected==='string'?selected:''} onChange={e=>onSelect?.(e.target.value)} placeholder="Напишите ответ своими словами…"/><span>{typeof selected==='string'?selected.length:0} / {SELF_CHECK_TEXT_LIMIT} символов</span></div>
    :q.kind==='order'||q.kind==='matching'?<div className="self-check-pairs">
     <ol className="self-check-options" aria-label={q.kind==='order'?'События':'Варианты ответа'}>{q.options.map((option,i)=><li key={i}><strong>{letters[i]}.</strong> {option}</li>)}</ol>

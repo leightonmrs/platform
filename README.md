@@ -32,6 +32,8 @@ The existing lesson about PCR laboratory layout (`f0a164d6-1472-44b9-be35-a2b0c1
 
 The author-renamed lesson “От первичной пробирки до элюата” (stable ID `l5`) includes the seven questions, explanations and score recommendations from lesson 3.1. Learners select one answer per question and submit to receive up to 7 points, review every answer and retry. Responses and history use the existing private, versioned self-check storage. The default preserves the current lesson text, video, attachments and author overrides.
 
+The author-renamed lesson “Внутренний контроль и ингибирование” (stable ID `l6`) includes the seven lesson 3.2 questions in two stages. The original graph appears within question 6 and supports enlargement. The two supplied reading links remain clickable. Submission awards up to 7 points, reveals the original explanations and recommendations, and saves private retry history. Optional reading links are validated during author save without changing older exercise versions.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -47,6 +49,7 @@ node scripts/test-self-check-lesson22.mjs
 node scripts/test-self-check-lesson23.mjs
 node scripts/test-self-check-lesson24.mjs
 node scripts/test-self-check-lesson31.mjs
+node scripts/test-self-check-lesson32.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
