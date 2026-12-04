@@ -509,6 +509,42 @@ const reagent34Save=(await request('state')).data;
 check((await request('course','PUT',{course:reagent34Save.course,revision:reagent34Save.revision})).status===200&&(await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data.history.length===3,'author save retains table captions, scenario references and attempt history');
 check((await request('self-check?lessonId='+series33Id,'GET',undefined,student)).data.history.length===3,'reagent self-check leaves series-control attempts intact');
 
+// The author-renamed instrument lesson uses the existing stable l7 ID.
+const instrument41Id='l7',instrument41Fixture=(await request('state')).data;
+const instrument41Edited=instrument41Fixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===instrument41Id);
+instrument41Edited.title='Знакомство с прибором';instrument41Edited.body='Авторский конспект о приборе';instrument41Edited.videoUrl='https://example.test/instrument41.mp4';const instrument41Resources=JSON.stringify(instrument41Edited.resources);
+check((await request('course','PUT',{course:instrument41Fixture.course,revision:instrument41Fixture.revision})).status===200,'instrument lesson keeps its stable l7 ID after an author rename');
+const instrument41Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===instrument41Id),instrument41Exercise=instrument41Lesson.selfCheck;
+check(instrument41Exercise?.id==='pcr-lesson-4-1'&&instrument41Lesson.body==='Авторский конспект о приборе'&&instrument41Lesson.videoUrl.endsWith('instrument41.mp4')&&JSON.stringify(instrument41Lesson.resources)===instrument41Resources,'instrument self-check preserves author text, video and resource links');
+const instrument41Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===instrument41Id).selfCheck;
+check(instrument41Public.stages.length===3&&instrument41Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'instrument learner state has three stages without keys or explanations');
+check(instrument41Public.stages[0].questions[3].image.url==='/self-check/pcr-instrument-lesson-4-1.png','original instrument graph remains attached to question four');
+check(instrument41Public.stages[2].tableCaption==='Черновые записи запуска S-036'&&instrument41Public.stages[2].table.rows.map(r=>r.join('|')).join(';')==='Карта образцов|05|У-06;Рабочий лист|05|У-07','draft table caption, position and conflicting codes survive validated transport');
+check((await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data.latest===null,'first instrument visit reveals no worked answers');
+const instrument41Answers={'pcr41-q1':1,'pcr41-q2':0,'pcr41-q3':2,'pcr41-q4':1,'pcr41-q5':2,'pcr41-q6':0,'pcr41-q7':1};
+const instrument41Incomplete={...instrument41Answers};delete instrument41Incomplete['pcr41-q4'];
+check((await request('self-check','POST',{lessonId:instrument41Id,answers:instrument41Incomplete},student)).status===400,'instrument submission requires an explicit graph answer');
+check((await request('self-check','POST',{lessonId:instrument41Id,answers:{...instrument41Answers,'pcr41-q7':'1'}},student)).status===400,'malformed draft-record choice is rejected');
+check((await request('self-check','POST',{lessonId:instrument41Id,answers:instrument41Answers},{})).status===401,'instrument submission requires sign-in');
+const instrument41Result=await request('self-check','POST',{lessonId:instrument41Id,answers:{...instrument41Answers,extra:0}},student);
+check(instrument41Result.status===200&&instrument41Result.data.correct===7&&instrument41Result.data.total===7&&instrument41Result.data.score===100&&instrument41Result.data.message===instrument41Exercise.resultMessages[0].text,'source instrument key earns seven points and its exact recommendation');
+const instrument41Questions=instrument41Exercise.stages.flatMap(s=>s.questions);
+check(instrument41Result.data.review.every((q,i)=>q.explanation===instrument41Questions[i].explanation)&&!('extra'in instrument41Result.data.answers),'instrument submission reveals all seven source explanations');
+const instrument41Restored=(await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data;
+check(instrument41Restored.latest.answers['pcr41-q4']===1&&instrument41Restored.latest.message===instrument41Result.data.message&&instrument41Restored.history.length===1,'instrument graph answer and feedback restore after reopening');
+check((await request('self-check?lessonId='+instrument41Id)).data.latest===null,'instrument results remain private to the learner');
+const instrument41WrongGraph=await request('self-check','POST',{lessonId:instrument41Id,answers:{...instrument41Answers,'pcr41-q4':0}},student);
+check(instrument41WrongGraph.data.correct===6&&instrument41WrongGraph.data.review[3].isCorrect===false&&instrument41WrongGraph.data.review[3].correct===1,'wrong instrument graph choice loses exactly one point');
+const instrument41Middle=await request('self-check','POST',{lessonId:instrument41Id,answers:{...instrument41Answers,'pcr41-q1':0,'pcr41-q2':1}},student);
+check(instrument41Middle.data.correct===5&&instrument41Middle.data.message===instrument41Exercise.resultMessages[1].text,'five instrument points select the middle source recommendation');
+const instrument41Low=await request('self-check','POST',{lessonId:instrument41Id,answers:{...instrument41Answers,'pcr41-q1':0,'pcr41-q2':1,'pcr41-q3':0}},student);
+check(instrument41Low.data.correct===4&&instrument41Low.data.message===instrument41Exercise.resultMessages[2].text,'four instrument points select the source revision recommendation');
+const instrument41History=(await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data;
+check(instrument41History.history.length===4&&instrument41History.bestScore===100,'instrument retries retain attempt history and best score');
+const instrument41Save=(await request('state')).data;
+check((await request('course','PUT',{course:instrument41Save.course,revision:instrument41Save.revision})).status===200&&(await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data.history.length===4,'author save retains instrument graph, table, scenario references and attempt version');
+check((await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data.history.length===3,'instrument exercise leaves reagent-documentation attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

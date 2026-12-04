@@ -1,3 +1,4 @@
+import { lesson41SelfCheck,lesson41Id } from './self-check-lesson41-data';
 import { lesson34SelfCheck,lesson34Id } from './self-check-lesson34-data';
 import { lesson33SelfCheck,findLesson33 } from './self-check-lesson33-data';
 import { lesson32SelfCheck,lesson32Id } from './self-check-lesson32-data';
@@ -31,7 +32,7 @@ export const lesson11SelfCheck:SelfCheck={
  ],
 };
 export function attachDefaultSelfCheck(course:Course,courseId:string){
- if(courseId==='main')for(const [id,exercise] of [['l1',lesson11SelfCheck],['l2',lesson12SelfCheck],['l3',lesson13SelfCheck],[lesson14Id,lesson14SelfCheck],[lesson22Id,lesson22SelfCheck],[lesson23Id,lesson23SelfCheck],[lesson24Id,lesson24SelfCheck],[lesson31Id,lesson31SelfCheck],[lesson32Id,lesson32SelfCheck],[lesson34Id,lesson34SelfCheck]] as const){const lesson=allLessons(course).find(l=>l.id===id);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(exercise);}
+ if(courseId==='main')for(const [id,exercise] of [['l1',lesson11SelfCheck],['l2',lesson12SelfCheck],['l3',lesson13SelfCheck],[lesson14Id,lesson14SelfCheck],[lesson22Id,lesson22SelfCheck],[lesson23Id,lesson23SelfCheck],[lesson24Id,lesson24SelfCheck],[lesson31Id,lesson31SelfCheck],[lesson32Id,lesson32SelfCheck],[lesson34Id,lesson34SelfCheck],[lesson41Id,lesson41SelfCheck]] as const){const lesson=allLessons(course).find(l=>l.id===id);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(exercise);}
  if(courseId==='main'){const lesson=findLesson33(course);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(lesson33SelfCheck);}
  return course;
 }

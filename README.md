@@ -38,6 +38,8 @@ Lesson 3.3 “Положительные и отрицательные конт�
 
 Lesson 3.4 “Реагенты и рабочая документация” (`dff75c7c-8f47-42d2-acec-b8e2c7d37c77`) includes seven source questions in three stages: package labels, the worksheet and the run journal. Both source tables are retained with their own captions. The journal opens after the worksheet question, preserving the document order. The fixed teaching date is 15 September 2027. Submission reveals the original explanations, scenario timecodes and score recommendations, with private attempts and retries. Optional table captions preserve existing exercise versions.
 
+Lesson 4.1 “Знакомство с прибором” (`l7`) includes seven source questions in three stages: instrument signals, research data and conflicting draft sample records. Question 4 retains the original two-channel graph with accessible enlargement. The source table, explanations, scenario timecodes and score bands are preserved; server grading and private retry history use the existing self-check service. Existing lesson text, video and resources remain intact.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -56,6 +58,7 @@ node scripts/test-self-check-lesson31.mjs
 node scripts/test-self-check-lesson32.mjs
 node scripts/test-self-check-lesson33.mjs
 node scripts/test-self-check-lesson34.mjs
+node scripts/test-self-check-lesson41.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
