@@ -42,6 +42,8 @@ Lesson 4.1 “Знакомство с прибором” (`l7`) includes seven 
 
 Lesson 4.2 “Создание файла исследования и карты образцов” (`l8`) includes seven source questions in three stages. The confirmed-position table opens after questions 1–3, followed by the draft control-role table for questions 5–7. Original source explanations, scenario timecodes and score bands appear after submission. Existing lesson media and resources are preserved; private attempts, restoration and retry history use the existing server service.
 
+Lesson 4.3 “Проверка шаблона и запуск” (`3c1ad42a-f1e3-43df-84b2-8578fa0aefd0`) includes seven source questions and both source tables in three stages: template checks, position comparison and repeat verification before launch. The existing custom lesson keeps its text, video, resources and position in module 4. Source explanations, scenario timecodes and result bands appear after submission, with private saved attempts and retries.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -62,6 +64,7 @@ node scripts/test-self-check-lesson33.mjs
 node scripts/test-self-check-lesson34.mjs
 node scripts/test-self-check-lesson41.mjs
 node scripts/test-self-check-lesson42.mjs
+node scripts/test-self-check-lesson43.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

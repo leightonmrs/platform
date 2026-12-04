@@ -581,6 +581,43 @@ const mapping42Save=(await request('state')).data;
 check((await request('course','PUT',{course:mapping42Save.course,revision:mapping42Save.revision})).status===200&&(await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data.history.length===4,'author save retains sample-map tables, scenario references and attempt version');
 check((await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data.history.length===4,'sample-map exercise leaves the instrument lesson attempts intact');
 
+// The live template-check lesson has a custom stable ID in module 4.
+const template43Id='3c1ad42a-f1e3-43df-84b2-8578fa0aefd0',template43Fixture=(await request('state')).data;
+const template43Module=template43Fixture.course.modules.find(m=>m.lessons.some(l=>l.id==='l8'));
+const template43Edited={...structuredClone(template43Module.lessons.find(l=>l.id==='l8')),id:template43Id,selfCheck:undefined,caseStudy:undefined};template43Module.lessons.push(template43Edited);
+template43Edited.title='Проверка шаблона и запуск';template43Edited.body='Авторский конспект о проверке шаблона';template43Edited.videoUrl='https://example.test/template43.mp4';const template43Resources=JSON.stringify(template43Edited.resources);
+check((await request('course','PUT',{course:template43Fixture.course,revision:template43Fixture.revision})).status===200,'template lesson keeps its custom stable ID in module 4');
+const template43Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===template43Id),template43Exercise=template43Lesson.selfCheck;
+check(template43Exercise?.id==='pcr-lesson-4-3'&&template43Lesson.body==='Авторский конспект о проверке шаблона'&&template43Lesson.videoUrl.endsWith('template43.mp4')&&JSON.stringify(template43Lesson.resources)===template43Resources,'template self-check preserves author text, video and resource links');
+const template43Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===template43Id).selfCheck;
+check(template43Public.stages.length===3&&template43Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'template learner state has three stages without keys or explanations');
+check(template43Public.stages[1].tableCaption==='Сверка позиций для серии S-038'&&template43Public.stages[1].table.rows.map(r=>r.join('|')).join(';')==='S-038|01, 02, 04, 08|01, 02, 04, 09;Всего позиций|4|4','position mismatch survives transport despite the equal row counts');
+check(template43Public.stages[2].tableCaption==='Проверка позиции 05 в серии S-036'&&template43Public.stages[2].table.rows[0].join('|')==='05|У-07|У-06','position 05 code mismatch survives validated transport');
+check((await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data.latest===null,'first template visit reveals no worked answers');
+const template43Answers={'pcr43-q1':1,'pcr43-q2':2,'pcr43-q3':0,'pcr43-q4':2,'pcr43-q5':1,'pcr43-q6':0,'pcr43-q7':2};
+const template43Incomplete={...template43Answers};delete template43Incomplete['pcr43-q4'];
+check((await request('self-check','POST',{lessonId:template43Id,answers:template43Incomplete},student)).status===400,'template submission requires an explicit table answer');
+check((await request('self-check','POST',{lessonId:template43Id,answers:{...template43Answers,'pcr43-q7':'1'}},student)).status===400,'malformed draft-record choice is rejected');
+check((await request('self-check','POST',{lessonId:template43Id,answers:template43Answers},{})).status===401,'template submission requires sign-in');
+const template43Result=await request('self-check','POST',{lessonId:template43Id,answers:{...template43Answers,extra:0}},student);
+check(template43Result.status===200&&template43Result.data.correct===7&&template43Result.data.total===7&&template43Result.data.score===100&&template43Result.data.message===template43Exercise.resultMessages[0].text,'source template key earns seven points and its exact recommendation');
+const template43Questions=template43Exercise.stages.flatMap(s=>s.questions);
+check(template43Result.data.review.every((q,i)=>q.explanation===template43Questions[i].explanation)&&!('extra'in template43Result.data.answers),'template submission reveals all seven source explanations');
+const template43Restored=(await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data;
+check(template43Restored.latest.answers['pcr43-q4']===2&&template43Restored.latest.message===template43Result.data.message&&template43Restored.history.length===1,'template table answer and feedback restore after reopening');
+check((await request('self-check?lessonId='+template43Id)).data.latest===null,'template results remain private to the learner');
+const template43WrongTable=await request('self-check','POST',{lessonId:template43Id,answers:{...template43Answers,'pcr43-q4':0}},student);
+check(template43WrongTable.data.correct===6&&template43WrongTable.data.review[3].isCorrect===false&&template43WrongTable.data.review[3].correct===2,'wrong template table choice loses exactly one point');
+const template43Middle=await request('self-check','POST',{lessonId:template43Id,answers:{...template43Answers,'pcr43-q1':0,'pcr43-q2':0}},student);
+check(template43Middle.data.correct===5&&template43Middle.data.message===template43Exercise.resultMessages[1].text,'five template points select the middle source recommendation');
+const template43Low=await request('self-check','POST',{lessonId:template43Id,answers:{...template43Answers,'pcr43-q1':0,'pcr43-q2':0,'pcr43-q3':1}},student);
+check(template43Low.data.correct===4&&template43Low.data.message===template43Exercise.resultMessages[2].text,'four template points select the source revision recommendation');
+const template43History=(await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data;
+check(template43History.history.length===4&&template43History.bestScore===100,'template retries retain attempt history and best score');
+const template43Save=(await request('state')).data;
+check((await request('course','PUT',{course:template43Save.course,revision:template43Save.revision})).status===200&&(await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data.history.length===4,'author save retains template tables, scenario references and attempt version');
+check((await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data.history.length===4,'template exercise leaves the sample-map lesson attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
