@@ -36,6 +36,8 @@ The author-renamed lesson “Внутренний контроль и ингиб
 
 Lesson 3.3 “Положительные и отрицательные контроли” includes seven source questions, the original two-panel graph and per-question lecture timecodes in the worked review. A one-time `layoutVersion: 3` update reuses an existing lesson with that title or adds it immediately after the internal-control lesson (`l6`), preserving existing courses and later author edits. The same private self-check storage supports scoring out of 7 and retry history.
 
+Lesson 3.4 “Реагенты и рабочая документация” (`dff75c7c-8f47-42d2-acec-b8e2c7d37c77`) includes seven source questions in three stages: package labels, the worksheet and the run journal. Both source tables are retained with their own captions. The journal opens after the worksheet question, preserving the document order. The fixed teaching date is 15 September 2027. Submission reveals the original explanations, scenario timecodes and score recommendations, with private attempts and retries. Optional table captions preserve existing exercise versions.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -53,6 +55,7 @@ node scripts/test-self-check-lesson24.mjs
 node scripts/test-self-check-lesson31.mjs
 node scripts/test-self-check-lesson32.mjs
 node scripts/test-self-check-lesson33.mjs
+node scripts/test-self-check-lesson34.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

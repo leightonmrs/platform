@@ -10,7 +10,7 @@ export type SelfCheckQuestion = SelfCheckQuestionBase & (
  { kind: 'open'; rubric: string[] }
 );
 export type SelfCheckAnswer = number | number[] | string;
-export type SelfCheckStage = { id: string; title: string; body: string; image?: SelfCheckImage; nextLabel?: string; table?: { headers: string[]; rows: string[][] }; questions: SelfCheckQuestion[] };
+export type SelfCheckStage = { id: string; title: string; body: string; image?: SelfCheckImage; nextLabel?: string; tableCaption?: string; table?: { headers: string[]; rows: string[][] }; questions: SelfCheckQuestion[] };
 export type SelfCheck = { id: string; title: string; subtitle: string; instructions: string; closing: string; durationLabel?: string; reviewImage?: SelfCheckImage; resultMessages?: { minCorrect: number; text: string }[]; reading?: { title: string; url: string }[]; stages: SelfCheckStage[] };
 export type CaseQuestion = { id: string; number: number; prompt: string; choices?: string[]; correctChoice?: number; criterion?: string; modelAnswer?: string };
 export type CaseStage = { id: string; title: string; body: string; tableCaption?: string; table?: { headers: string[]; rows: string[][] }; rule?: string; questions: CaseQuestion[] };

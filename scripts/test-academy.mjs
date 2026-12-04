@@ -475,6 +475,40 @@ check((await request('course','PUT',{course:series33Save.course,revision:series3
 check((await request('state')).data.course.modules.flatMap(m=>m.lessons).filter(l=>l.id===series33Id).length===1,'repeated course reads do not duplicate lesson 3.3');
 check((await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data.history.length===3,'series-control update preserves internal-control attempt history');
 
+// Lesson 3.4 already exists in the live preparation-and-instrument module.
+const reagent34Id='dff75c7c-8f47-42d2-acec-b8e2c7d37c77',reagent34Fixture=(await request('state')).data;
+const reagent34Module=reagent34Fixture.course.modules.find(m=>m.lessons.some(l=>l.id==='l6'));
+reagent34Module.lessons.push({...structuredClone(reagent34Module.lessons[0]),id:reagent34Id,title:'Реагенты и рабочая документация',body:'Авторский конспект о реагентах',videoUrl:'https://example.test/reagents34.mp4',selfCheck:undefined,caseStudy:undefined});
+check((await request('course','PUT',{course:reagent34Fixture.course,revision:reagent34Fixture.revision})).status===200,'existing lesson 3.4 fixture saves in the preparation module');
+const reagent34Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===reagent34Id),reagent34Exercise=reagent34Lesson.selfCheck;
+check(reagent34Exercise?.id==='pcr-lesson-3-4'&&reagent34Lesson.body==='Авторский конспект о реагентах'&&reagent34Lesson.videoUrl.endsWith('reagents34.mp4'),'reagent self-check preserves the existing lesson content and video');
+const reagent34Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===reagent34Id).selfCheck;
+check(reagent34Public.stages.length===3&&reagent34Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'reagent learner state has three stages without answer keys');
+check(reagent34Public.stages[0].tableCaption==='Этикетки двух упаковок'&&reagent34Public.stages[2].tableCaption==='Фрагмент учебного журнала','source table captions survive validated learner transport');
+check(reagent34Public.stages[0].table.rows[2].join('|')==='EXP|31.08.2027|30.09.2027'&&reagent34Public.stages[2].table.rows[2][0]==='S-035','label dates and journal identifiers match the source document');
+check((await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data.latest===null,'first reagent visit reveals no worked answers');
+const reagent34Answers={'pcr34-q1':2,'pcr34-q2':1,'pcr34-q3':0,'pcr34-q4':2,'pcr34-q5':1,'pcr34-q6':1,'pcr34-q7':0};
+const reagent34Incomplete={...reagent34Answers};delete reagent34Incomplete['pcr34-q7'];
+check((await request('self-check','POST',{lessonId:reagent34Id,answers:reagent34Incomplete},student)).status===400,'reagent submission requires all seven answers');
+check((await request('self-check','POST',{lessonId:reagent34Id,answers:{...reagent34Answers,'pcr34-q6':'1'}},student)).status===400,'malformed journal choice is rejected');
+check((await request('self-check','POST',{lessonId:reagent34Id,answers:reagent34Answers},{})).status===401,'reagent submission requires sign-in');
+const reagent34Result=await request('self-check','POST',{lessonId:reagent34Id,answers:{...reagent34Answers,extra:0}},student);
+check(reagent34Result.status===200&&reagent34Result.data.correct===7&&reagent34Result.data.total===7&&reagent34Result.data.score===100&&reagent34Result.data.message===reagent34Exercise.resultMessages[0].text,'source reagent key earns seven points and the source recommendation');
+const reagent34Questions=reagent34Exercise.stages.flatMap(s=>s.questions);
+check(reagent34Result.data.review.every((q,i)=>q.explanation===reagent34Questions[i].explanation)&&!('extra'in reagent34Result.data.answers),'reagent submission reveals all seven source explanations');
+const reagent34Restored=(await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data;
+check(reagent34Restored.latest.answers['pcr34-q6']===1&&reagent34Restored.latest.message===reagent34Result.data.message&&reagent34Restored.history.length===1,'reagent answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+reagent34Id)).data.latest===null,'reagent results stay learner-private');
+const reagent34Middle=await request('self-check','POST',{lessonId:reagent34Id,answers:{...reagent34Answers,'pcr34-q1':0,'pcr34-q2':0}},student);
+check(reagent34Middle.data.correct===5&&reagent34Middle.data.message===reagent34Exercise.resultMessages[1].text,'five reagent points select the middle source recommendation');
+const reagent34Low=await request('self-check','POST',{lessonId:reagent34Id,answers:{...reagent34Answers,'pcr34-q1':0,'pcr34-q2':0,'pcr34-q3':1}},student);
+check(reagent34Low.data.correct===4&&reagent34Low.data.message===reagent34Exercise.resultMessages[2].text,'four reagent points select the source revision recommendation');
+const reagent34History=(await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data;
+check(reagent34History.history.length===3&&reagent34History.bestScore===100,'reagent retries retain history and best score');
+const reagent34Save=(await request('state')).data;
+check((await request('course','PUT',{course:reagent34Save.course,revision:reagent34Save.revision})).status===200&&(await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data.history.length===3,'author save retains table captions, scenario references and attempt history');
+check((await request('self-check?lessonId='+series33Id,'GET',undefined,student)).data.history.length===3,'reagent self-check leaves series-control attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
