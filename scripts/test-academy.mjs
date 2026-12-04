@@ -221,7 +221,7 @@ const movedState=(await request('state')).data;
 check(movedState.course.modules[0].lessons.at(-1).id==='l3'&&movedState.course.modules[0].lessons.at(-2).id==='custom-tube-lesson','legacy live course moves lesson after existing custom lessons');
 check(JSON.stringify(movedState.course.modules[0].lessons.at(-1))===JSON.stringify(preservedLesson),'moving retains full lesson content, video, resources and self-check');
 const persistedLayout=await database.prepare('SELECT data FROM courses WHERE id=?').bind('main').first();
-check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===2,'move persists in D1 as a versioned content update');
+check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===3,'move persists in D1 as a versioned content update');
 const learnerAfterMove=(await request('state','GET',undefined,student)).data;
 check(learnerAfterMove.notes.l3==='Заметка до переноса'&&learnerAfterMove.completed.includes('l3'),'moving preserves personal notes and completed status');
 check((await request('self-check?lessonId=l3','GET',undefined,student)).data.history.length===variantHistoryBefore.length,'moving preserves self-check attempts');
@@ -442,6 +442,38 @@ check(icHistory.history.length===3&&icHistory.bestScore===100,'internal-control 
 const icSave=(await request('state')).data;
 check((await request('course','PUT',{course:icSave.course,revision:icSave.revision})).status===200&&(await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data.history.length===3,'author save retains graph, reading links and versioned attempt history');
 check((await request('self-check?lessonId='+eluateId,'GET',undefined,student)).data.history.length===3,'internal-control exercise leaves lesson 3.1 attempts intact');
+
+// A missing exact-title lesson is added once after the internal-control lesson.
+const series33Id='pcr-positive-negative-controls',series33State=(await request('state')).data;
+const series33Module=series33State.course.modules.find(m=>m.lessons.some(l=>l.id==='l6')),series33Lesson=series33Module.lessons.find(l=>l.id===series33Id),series33Exercise=series33Lesson.selfCheck;
+check(series33Module.lessons[series33Module.lessons.findIndex(l=>l.id==='l6')+1]?.id===series33Id&&series33Lesson.title==='Положительные и отрицательные контроли','lesson 3.3 is placed directly after internal control without moving existing lessons');
+check(series33Exercise?.id==='pcr-lesson-3-3'&&series33Exercise.stages.length===2,'lesson 3.3 receives the two-stage source self-check');
+const series33Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===series33Id).selfCheck;
+check(series33Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'series-control key and explanations stay hidden before submission');
+check(series33Public.stages[1].questions[1].image.url==='/self-check/pcr-series-controls-lesson-3-3.png','original series-control graph remains attached to question six');
+check(series33Public.stages.flatMap(s=>s.questions).every(q=>q.reference.startsWith('В лекции — ')),'all source lecture timecodes survive validated course transport');
+check((await request('self-check?lessonId='+series33Id,'GET',undefined,student)).data.latest===null,'first series-control visit reveals no worked answers');
+const series33Answers={'pcr33-q1':1,'pcr33-q2':0,'pcr33-q3':2,'pcr33-q4':1,'pcr33-q5':2,'pcr33-q6':0,'pcr33-q7':1};
+const series33Incomplete={...series33Answers};delete series33Incomplete['pcr33-q6'];
+check((await request('self-check','POST',{lessonId:series33Id,answers:series33Incomplete},student)).status===400,'all series-control questions including the graph are required');
+check((await request('self-check','POST',{lessonId:series33Id,answers:{...series33Answers,'pcr33-q6':3}},student)).status===400,'invalid series-control graph choice is rejected');
+check((await request('self-check','POST',{lessonId:series33Id,answers:series33Answers},{})).status===401,'series-control submission requires sign-in');
+const series33Result=await request('self-check','POST',{lessonId:series33Id,answers:{...series33Answers,extra:1}},student);
+check(series33Result.status===200&&series33Result.data.correct===7&&series33Result.data.total===7&&series33Result.data.score===100&&series33Result.data.message===series33Exercise.resultMessages[0].text,'source series-control key earns seven points and the exact recommendation');
+const series33Questions=series33Exercise.stages.flatMap(s=>s.questions);
+check(series33Result.data.review.every((q,i)=>q.explanation===series33Questions[i].explanation)&&!('extra'in series33Result.data.answers),'completed series-control submission reveals the seven source explanations');
+const series33Restored=(await request('self-check?lessonId='+series33Id,'GET',undefined,student)).data;
+check(series33Restored.latest.answers['pcr33-q6']===0&&series33Restored.latest.message===series33Result.data.message&&series33Restored.history.length===1,'series-control answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+series33Id)).data.latest===null,'series-control attempts remain learner-private');
+const series33GraphWrong=await request('self-check','POST',{lessonId:series33Id,answers:{...series33Answers,'pcr33-q6':2}},student);
+check(series33GraphWrong.data.correct===6&&series33GraphWrong.data.review[5].correct===0&&series33GraphWrong.data.message===series33Exercise.resultMessages[1].text,'wrong series-control graph answer loses one point and selects the middle recommendation');
+const series33Low=await request('self-check','POST',{lessonId:series33Id,answers:{...series33Answers,'pcr33-q1':0,'pcr33-q2':1,'pcr33-q3':0}},student);
+check(series33Low.data.correct===4&&series33Low.data.message===series33Exercise.resultMessages[2].text,'four series-control points select the source revision recommendation');
+check((await request('self-check?lessonId='+series33Id,'GET',undefined,student)).data.history.length===3,'series-control retries retain earlier attempts');
+const series33Save=(await request('state')).data;
+check((await request('course','PUT',{course:series33Save.course,revision:series33Save.revision})).status===200&&(await request('self-check?lessonId='+series33Id,'GET',undefined,student)).data.history.length===3,'author save retains the graph, lecture references and attempt history');
+check((await request('state')).data.course.modules.flatMap(m=>m.lessons).filter(l=>l.id===series33Id).length===1,'repeated course reads do not duplicate lesson 3.3');
+check((await request('self-check?lessonId='+icLessonId,'GET',undefined,student)).data.history.length===3,'series-control update preserves internal-control attempt history');
 
 console.log(`${checks} smoke checks passed.`);
 

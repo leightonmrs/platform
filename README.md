@@ -34,6 +34,8 @@ The author-renamed lesson “От первичной пробирки до эл�
 
 The author-renamed lesson “Внутренний контроль и ингибирование” (stable ID `l6`) includes the seven lesson 3.2 questions in two stages. The original graph appears within question 6 and supports enlargement. The two supplied reading links remain clickable. Submission awards up to 7 points, reveals the original explanations and recommendations, and saves private retry history. Optional reading links are validated during author save without changing older exercise versions.
 
+Lesson 3.3 “Положительные и отрицательные контроли” includes seven source questions, the original two-panel graph and per-question lecture timecodes in the worked review. A one-time `layoutVersion: 3` update reuses an existing lesson with that title or adds it immediately after the internal-control lesson (`l6`), preserving existing courses and later author edits. The same private self-check storage supports scoring out of 7 and retry history.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -50,6 +52,7 @@ node scripts/test-self-check-lesson23.mjs
 node scripts/test-self-check-lesson24.mjs
 node scripts/test-self-check-lesson31.mjs
 node scripts/test-self-check-lesson32.mjs
+node scripts/test-self-check-lesson33.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
