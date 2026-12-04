@@ -40,6 +40,8 @@ Lesson 3.4 “Реагенты и рабочая документация” (`d
 
 Lesson 4.1 “Знакомство с прибором” (`l7`) includes seven source questions in three stages: instrument signals, research data and conflicting draft sample records. Question 4 retains the original two-channel graph with accessible enlargement. The source table, explanations, scenario timecodes and score bands are preserved; server grading and private retry history use the existing self-check service. Existing lesson text, video and resources remain intact.
 
+Lesson 4.2 “Создание файла исследования и карты образцов” (`l8`) includes seven source questions in three stages. The confirmed-position table opens after questions 1–3, followed by the draft control-role table for questions 5–7. Original source explanations, scenario timecodes and score bands appear after submission. Existing lesson media and resources are preserved; private attempts, restoration and retry history use the existing server service.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -59,6 +61,7 @@ node scripts/test-self-check-lesson32.mjs
 node scripts/test-self-check-lesson33.mjs
 node scripts/test-self-check-lesson34.mjs
 node scripts/test-self-check-lesson41.mjs
+node scripts/test-self-check-lesson42.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

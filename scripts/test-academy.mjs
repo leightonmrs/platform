@@ -545,6 +545,42 @@ const instrument41Save=(await request('state')).data;
 check((await request('course','PUT',{course:instrument41Save.course,revision:instrument41Save.revision})).status===200&&(await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data.history.length===4,'author save retains instrument graph, table, scenario references and attempt version');
 check((await request('self-check?lessonId='+reagent34Id,'GET',undefined,student)).data.history.length===3,'instrument exercise leaves reagent-documentation attempts intact');
 
+// The author-renamed sample-map lesson uses the existing stable l8 ID.
+const mapping42Id='l8',mapping42Fixture=(await request('state')).data;
+const mapping42Edited=mapping42Fixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===mapping42Id);
+mapping42Edited.title='Создание файла исследования и карты образцов';mapping42Edited.body='Авторский конспект о карте образцов';mapping42Edited.videoUrl='https://example.test/mapping42.mp4';const mapping42Resources=JSON.stringify(mapping42Edited.resources);
+check((await request('course','PUT',{course:mapping42Fixture.course,revision:mapping42Fixture.revision})).status===200,'sample-map lesson keeps its stable l8 ID after an author rename');
+const mapping42Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===mapping42Id),mapping42Exercise=mapping42Lesson.selfCheck;
+check(mapping42Exercise?.id==='pcr-lesson-4-2'&&mapping42Lesson.body==='Авторский конспект о карте образцов'&&mapping42Lesson.videoUrl.endsWith('mapping42.mp4')&&JSON.stringify(mapping42Lesson.resources)===mapping42Resources,'sample-map self-check preserves author text, video and resource links');
+const mapping42Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===mapping42Id).selfCheck;
+check(mapping42Public.stages.length===3&&mapping42Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'sample-map learner state has three stages without keys or explanations');
+check(mapping42Public.stages[1].tableCaption==='Сверка маркировки для запуска S-036'&&mapping42Public.stages[1].table.rows.map(r=>r.join('|')).join(';')==='05|У-07|У-07;06|У-06|У-06','confirmed positions and both codes survive validated transport');
+check(mapping42Public.stages[2].tableCaption==='Строка для проверки'&&mapping42Public.stages[2].table.rows[0].join('|')==='01|К+|Проба','draft role mismatch survives validated transport');
+check((await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data.latest===null,'first sample-map visit reveals no worked answers');
+const mapping42Answers={'pcr42-q1':0,'pcr42-q2':1,'pcr42-q3':2,'pcr42-q4':1,'pcr42-q5':0,'pcr42-q6':2,'pcr42-q7':1};
+const mapping42Incomplete={...mapping42Answers};delete mapping42Incomplete['pcr42-q4'];
+check((await request('self-check','POST',{lessonId:mapping42Id,answers:mapping42Incomplete},student)).status===400,'sample-map submission requires an explicit table answer');
+check((await request('self-check','POST',{lessonId:mapping42Id,answers:{...mapping42Answers,'pcr42-q7':'1'}},student)).status===400,'malformed draft-record choice is rejected');
+check((await request('self-check','POST',{lessonId:mapping42Id,answers:mapping42Answers},{})).status===401,'sample-map submission requires sign-in');
+const mapping42Result=await request('self-check','POST',{lessonId:mapping42Id,answers:{...mapping42Answers,extra:0}},student);
+check(mapping42Result.status===200&&mapping42Result.data.correct===7&&mapping42Result.data.total===7&&mapping42Result.data.score===100&&mapping42Result.data.message===mapping42Exercise.resultMessages[0].text,'source sample-map key earns seven points and its exact recommendation');
+const mapping42Questions=mapping42Exercise.stages.flatMap(s=>s.questions);
+check(mapping42Result.data.review.every((q,i)=>q.explanation===mapping42Questions[i].explanation)&&!('extra'in mapping42Result.data.answers),'sample-map submission reveals all seven source explanations');
+const mapping42Restored=(await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data;
+check(mapping42Restored.latest.answers['pcr42-q4']===1&&mapping42Restored.latest.message===mapping42Result.data.message&&mapping42Restored.history.length===1,'sample-map table answer and feedback restore after reopening');
+check((await request('self-check?lessonId='+mapping42Id)).data.latest===null,'sample-map results remain private to the learner');
+const mapping42WrongTable=await request('self-check','POST',{lessonId:mapping42Id,answers:{...mapping42Answers,'pcr42-q4':0}},student);
+check(mapping42WrongTable.data.correct===6&&mapping42WrongTable.data.review[3].isCorrect===false&&mapping42WrongTable.data.review[3].correct===1,'wrong sample-map table choice loses exactly one point');
+const mapping42Middle=await request('self-check','POST',{lessonId:mapping42Id,answers:{...mapping42Answers,'pcr42-q1':1,'pcr42-q2':0}},student);
+check(mapping42Middle.data.correct===5&&mapping42Middle.data.message===mapping42Exercise.resultMessages[1].text,'five sample-map points select the middle source recommendation');
+const mapping42Low=await request('self-check','POST',{lessonId:mapping42Id,answers:{...mapping42Answers,'pcr42-q1':1,'pcr42-q2':0,'pcr42-q3':0}},student);
+check(mapping42Low.data.correct===4&&mapping42Low.data.message===mapping42Exercise.resultMessages[2].text,'four sample-map points select the source revision recommendation');
+const mapping42History=(await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data;
+check(mapping42History.history.length===4&&mapping42History.bestScore===100,'sample-map retries retain attempt history and best score');
+const mapping42Save=(await request('state')).data;
+check((await request('course','PUT',{course:mapping42Save.course,revision:mapping42Save.revision})).status===200&&(await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data.history.length===4,'author save retains sample-map tables, scenario references and attempt version');
+check((await request('self-check?lessonId='+instrument41Id,'GET',undefined,student)).data.history.length===4,'sample-map exercise leaves the instrument lesson attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
