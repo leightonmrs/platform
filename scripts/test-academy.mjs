@@ -655,6 +655,42 @@ const monitor44Save=(await request('state')).data;
 check((await request('course','PUT',{course:monitor44Save.course,revision:monitor44Save.revision})).status===200&&(await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data.history.length===4,'author save retains run-monitoring tables, scenario references and attempt version');
 check((await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data.history.length===4,'run-monitoring exercise leaves the template-check lesson attempts intact');
 
+// Lesson 5.1 attaches to the existing clinical-result lesson without renaming it.
+const curves51Id='l9',curves51Fixture=(await request('state')).data;
+const curves51Edited=curves51Fixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===curves51Id);
+curves51Edited.title='Результат анализа и клинический вывод';curves51Edited.body='Авторский конспект о результате';curves51Edited.videoUrl='https://example.test/result51.mp4';const curves51Resources=JSON.stringify(curves51Edited.resources);
+check((await request('course','PUT',{course:curves51Fixture.course,revision:curves51Fixture.revision})).status===200,'lesson 5.1 retains the existing stable clinical-result lesson');
+const curves51Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===curves51Id),curves51Exercise=curves51Lesson.selfCheck;
+check(curves51Exercise?.id==='pcr-lesson-5-1'&&curves51Lesson.title==='Результат анализа и клинический вывод'&&curves51Lesson.body==='Авторский конспект о результате'&&curves51Lesson.videoUrl.endsWith('result51.mp4')&&JSON.stringify(curves51Lesson.resources)===curves51Resources,'curve exercise preserves the lesson title, text, video and resource links');
+const curves51Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===curves51Id).selfCheck;
+check(curves51Public.stages.length===3&&curves51Public.stages.flatMap(s=>s.questions).length===8&&curves51Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'curve learner state has eight questions without keys or explanations');
+check(curves51Public.stages[1].image.url==='/self-check/pcr-curve-cq-lesson-5-1.png'&&curves51Public.stages[2].image.url==='/self-check/pcr-comparison-lesson-5-1.png','both original graphs survive validated learner transport');
+check(curves51Public.stages.flatMap(s=>s.questions).every(q=>q.reference.startsWith('В видео '))&&!curves51Public.resultMessages,'video timecodes survive transport without invented result bands');
+check((await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data.latest===null,'first curve exercise visit reveals no worked answers');
+const curves51Answers={'pcr51-q1':1,'pcr51-q2':0,'pcr51-q3':2,'pcr51-q4':1,'pcr51-q5':2,'pcr51-q6':0,'pcr51-q7':1,'pcr51-q8':0};
+const curves51Incomplete={...curves51Answers};delete curves51Incomplete['pcr51-q8'];
+check((await request('self-check','POST',{lessonId:curves51Id,answers:curves51Incomplete},student)).status===400,'curve submission requires all eight answers including fractional Cq');
+check((await request('self-check','POST',{lessonId:curves51Id,answers:{...curves51Answers,'pcr51-q4':'1'}},student)).status===400,'malformed U-11 graph choice is rejected');
+check((await request('self-check','POST',{lessonId:curves51Id,answers:curves51Answers},{})).status===401,'curve submission requires sign-in');
+const curves51Result=await request('self-check','POST',{lessonId:curves51Id,answers:{...curves51Answers,extra:0}},student);
+check(curves51Result.status===200&&curves51Result.data.correct===8&&curves51Result.data.total===8&&curves51Result.data.score===100&&!('message'in curves51Result.data),'source curve key earns eight points without an invented recommendation band');
+const curves51Questions=curves51Exercise.stages.flatMap(s=>s.questions);
+check(curves51Result.data.review.length===8&&curves51Result.data.review.every((q,i)=>q.explanation===curves51Questions[i].explanation)&&!('extra'in curves51Result.data.answers),'completed curve submission reveals all eight source explanations');
+const curves51Restored=(await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data;
+check(curves51Restored.latest.answers['pcr51-q4']===1&&curves51Restored.latest.total===8&&curves51Restored.history.length===1,'eight-question answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+curves51Id)).data.latest===null,'curve attempts remain learner-private');
+const curves51WrongGraph=await request('self-check','POST',{lessonId:curves51Id,answers:{...curves51Answers,'pcr51-q5':0}},student);
+check(curves51WrongGraph.data.correct===7&&curves51WrongGraph.data.score===88&&curves51WrongGraph.data.review[4].isCorrect===false&&curves51WrongGraph.data.review[4].correct===2,'incorrect comparison graph answer loses exactly one point out of eight');
+const curves51Fractional=await request('self-check','POST',{lessonId:curves51Id,answers:{...curves51Answers,'pcr51-q8':1}},student);
+check(curves51Fractional.data.correct===7&&curves51Fractional.data.review[7].correct===0,'fractional-cycle reasoning is checked separately from curve comparison');
+const curves51Low=await request('self-check','POST',{lessonId:curves51Id,answers:{...curves51Answers,'pcr51-q1':0,'pcr51-q2':1,'pcr51-q3':0,'pcr51-q4':0}},student);
+check(curves51Low.data.correct===4&&curves51Low.data.total===8&&curves51Low.data.score===50,'four correct curve answers produce fifty percent');
+const curves51History=(await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data;
+check(curves51History.history.length===4&&curves51History.bestScore===100,'curve retries retain history and the best score');
+const curves51Save=(await request('state')).data;
+check((await request('course','PUT',{course:curves51Save.course,revision:curves51Save.revision})).status===200&&(await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data.history.length===4,'author save retains both graphs, video references and the eight-question attempt version');
+check((await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data.history.length===4,'curve exercise preserves lesson 4.4 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
