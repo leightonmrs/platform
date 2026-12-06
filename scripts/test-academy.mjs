@@ -618,6 +618,43 @@ const template43Save=(await request('state')).data;
 check((await request('course','PUT',{course:template43Save.course,revision:template43Save.revision})).status===200&&(await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data.history.length===4,'author save retains template tables, scenario references and attempt version');
 check((await request('self-check?lessonId='+mapping42Id,'GET',undefined,student)).data.history.length===4,'template exercise leaves the sample-map lesson attempts intact');
 
+// The live run-monitoring-check lesson has a custom stable ID in module 4.
+const monitor44Id='281a9438-64a9-4830-b28c-784885d18671',monitor44Fixture=(await request('state')).data;
+const monitor44Module=monitor44Fixture.course.modules.find(m=>m.lessons.some(l=>l.id==='l8'));
+const monitor44Edited={...structuredClone(monitor44Module.lessons.find(l=>l.id==='l8')),id:monitor44Id,selfCheck:undefined,caseStudy:undefined};monitor44Module.lessons.push(monitor44Edited);
+monitor44Edited.title='Наблюдение за запуском и сохранение данных';monitor44Edited.body='Авторский конспект о наблюдении за запуском';monitor44Edited.videoUrl='https://example.test/monitor44.mp4';const monitor44Resources=JSON.stringify(monitor44Edited.resources);
+check((await request('course','PUT',{course:monitor44Fixture.course,revision:monitor44Fixture.revision})).status===200,'run-monitoring lesson keeps its custom stable ID in module 4');
+const monitor44Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===monitor44Id),monitor44Exercise=monitor44Lesson.selfCheck;
+check(monitor44Exercise?.id==='pcr-lesson-4-4'&&monitor44Lesson.body==='Авторский конспект о наблюдении за запуском'&&monitor44Lesson.videoUrl.endsWith('monitor44.mp4')&&JSON.stringify(monitor44Lesson.resources)===monitor44Resources,'run-monitoring self-check preserves author text, video and resource links');
+const monitor44Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===monitor44Id).selfCheck;
+check(monitor44Public.stages.length===3&&monitor44Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'run-monitoring learner state has three stages without keys or explanations');
+check(monitor44Public.stages[1].tableCaption==='Журнал событий серии S-042'&&monitor44Public.stages[1].table.rows.map(r=>r.join('|')).join(';')==='09:12|S-042|Серия запущена;09:38|S-042|Выполнение прервано','exact event times, series code and interruption message survive transport');
+check(monitor44Public.stages[2].tableCaption==='Фрагменты карт двух учебных серий'&&monitor44Public.stages[2].table.rows.map(r=>r.join('|')).join(';')==='S-043|05|У-19;S-044|05|У-18','series-specific sample codes survive validated transport');
+check((await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data.latest===null,'first run-monitoring visit reveals no worked answers');
+const monitor44Answers={'pcr44-q1':0,'pcr44-q2':1,'pcr44-q3':2,'pcr44-q4':2,'pcr44-q5':1,'pcr44-q6':0,'pcr44-q7':2};
+const monitor44Incomplete={...monitor44Answers};delete monitor44Incomplete['pcr44-q3'];
+check((await request('self-check','POST',{lessonId:monitor44Id,answers:monitor44Incomplete},student)).status===400,'run-monitoring submission requires an explicit event-log answer');
+check((await request('self-check','POST',{lessonId:monitor44Id,answers:{...monitor44Answers,'pcr44-q7':'1'}},student)).status===400,'malformed draft-record choice is rejected');
+check((await request('self-check','POST',{lessonId:monitor44Id,answers:monitor44Answers},{})).status===401,'run-monitoring submission requires sign-in');
+const monitor44Result=await request('self-check','POST',{lessonId:monitor44Id,answers:{...monitor44Answers,extra:0}},student);
+check(monitor44Result.status===200&&monitor44Result.data.correct===7&&monitor44Result.data.total===7&&monitor44Result.data.score===100&&monitor44Result.data.message===monitor44Exercise.resultMessages[0].text,'source run-monitoring key earns seven points and its exact recommendation');
+const monitor44Questions=monitor44Exercise.stages.flatMap(s=>s.questions);
+check(monitor44Result.data.review.every((q,i)=>q.explanation===monitor44Questions[i].explanation)&&!('extra'in monitor44Result.data.answers),'run-monitoring submission reveals all seven source explanations');
+const monitor44Restored=(await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data;
+check(monitor44Restored.latest.answers['pcr44-q3']===2&&monitor44Restored.latest.message===monitor44Result.data.message&&monitor44Restored.history.length===1,'run-monitoring table answer and feedback restore after reopening');
+check((await request('self-check?lessonId='+monitor44Id)).data.latest===null,'run-monitoring results remain private to the learner');
+const monitor44WrongTable=await request('self-check','POST',{lessonId:monitor44Id,answers:{...monitor44Answers,'pcr44-q3':0}},student);
+check(monitor44WrongTable.data.correct===6&&monitor44WrongTable.data.review[2].isCorrect===false&&monitor44WrongTable.data.review[2].correct===2,'wrong run-monitoring event-log choice loses exactly one point');
+const monitor44Middle=await request('self-check','POST',{lessonId:monitor44Id,answers:{...monitor44Answers,'pcr44-q1':1,'pcr44-q2':0}},student);
+check(monitor44Middle.data.correct===5&&monitor44Middle.data.message===monitor44Exercise.resultMessages[1].text,'five run-monitoring points select the middle source recommendation');
+const monitor44Low=await request('self-check','POST',{lessonId:monitor44Id,answers:{...monitor44Answers,'pcr44-q1':1,'pcr44-q2':0,'pcr44-q3':0}},student);
+check(monitor44Low.data.correct===4&&monitor44Low.data.message===monitor44Exercise.resultMessages[2].text,'four run-monitoring points select the source revision recommendation');
+const monitor44History=(await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data;
+check(monitor44History.history.length===4&&monitor44History.bestScore===100,'run-monitoring retries retain attempt history and best score');
+const monitor44Save=(await request('state')).data;
+check((await request('course','PUT',{course:monitor44Save.course,revision:monitor44Save.revision})).status===200&&(await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data.history.length===4,'author save retains run-monitoring tables, scenario references and attempt version');
+check((await request('self-check?lessonId='+template43Id,'GET',undefined,student)).data.history.length===4,'run-monitoring exercise leaves the template-check lesson attempts intact');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

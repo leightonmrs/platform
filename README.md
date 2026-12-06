@@ -44,6 +44,8 @@ Lesson 4.2 “Создание файла исследования и карты
 
 Lesson 4.3 “Проверка шаблона и запуск” (`3c1ad42a-f1e3-43df-84b2-8578fa0aefd0`) includes seven source questions and both source tables in three stages: template checks, position comparison and repeat verification before launch. The existing custom lesson keeps its text, video, resources and position in module 4. Source explanations, scenario timecodes and result bands appear after submission, with private saved attempts and retries.
 
+Lesson 4.4 “Наблюдение за запуском и сохранение данных” (`281a9438-64a9-4830-b28c-784885d18671`) includes seven source questions in three stages: run statuses, the S-042 event log and saved materials. Both source tables preserve event times, series codes and the position-to-sample mapping. Source explanations, scenario timecodes and score recommendations appear after submission. The existing lesson text, video, resources and location remain unchanged; attempts and retries use the existing private server storage.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -65,6 +67,7 @@ node scripts/test-self-check-lesson34.mjs
 node scripts/test-self-check-lesson41.mjs
 node scripts/test-self-check-lesson42.mjs
 node scripts/test-self-check-lesson43.mjs
+node scripts/test-self-check-lesson44.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
