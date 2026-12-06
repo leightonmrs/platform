@@ -52,6 +52,8 @@ Lesson 5.2 “Валидность серии и отдельного образ
 
 Lesson 5.3 “Поздний сигнал и расхождение повторов” includes eight source questions, the original two-panel graph and the S-061 repeat table. A bounded `layoutVersion: 4` update reuses an existing exact-title lesson or adds it after `l10`, preserving all other lesson text, media and later author edits. The self-check has two stages (4 + 4), private attempts and scoring out of 8. No thresholds or timecodes are invented.
 
+Lesson 5.4 “Качественное и количественное исследование” (`8d3f2949-f67c-4cdd-9d09-e8e752a53ea7`) includes eight source questions in two stages (4 + 4), the original calibration graph, the sample-result table and all three video review ranges. The existing lesson keeps its text, media and position. Private attempt history and scoring out of 8 use the established service; no score bands or pass threshold are invented.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -77,6 +79,7 @@ node scripts/test-self-check-lesson44.mjs
 node scripts/test-self-check-lesson51.mjs
 node scripts/test-self-check-lesson52.mjs
 node scripts/test-self-check-lesson53.mjs
+node scripts/test-self-check-lesson54.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

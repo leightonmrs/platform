@@ -769,6 +769,41 @@ const repeats53Placement=(await request('state')).data.course.modules.find(m=>m.
 check(repeats53Placement.lessons[repeats53Placement.lessons.findIndex(l=>l.id==='l10')+1]?.id===repeats53Id,'lesson 5.3 is placed immediately after lesson 5.2');
 check((await request('state')).data.course.modules.flatMap(m=>m.lessons).filter(l=>l.id===repeats53Id).length===1,'repeated course reads do not duplicate lesson 5.3');
 
+// Lesson 5.4 is authored in the live course and keeps its custom stable ID.
+const quantitative54Id='8d3f2949-f67c-4cdd-9d09-e8e752a53ea7',quantitative54Fixture=(await request('state')).data;
+const quantitative54Module=quantitative54Fixture.course.modules.find(m=>m.lessons.some(l=>l.id==='l10'));
+const quantitative54Edited={...structuredClone(quantitative54Module.lessons.find(l=>l.id==='l9')),id:quantitative54Id,title:'Качественное и количественное исследование',body:'Авторский конспект о количественной оценке',videoUrl:'https://example.test/quantitative54.mp4',videoAutoplay:true,selfCheck:undefined,caseStudy:undefined};quantitative54Module.lessons.push(quantitative54Edited);const quantitative54Resources=JSON.stringify(quantitative54Edited.resources);
+check((await request('course','PUT',{course:quantitative54Fixture.course,revision:quantitative54Fixture.revision})).status===200,'quantitative lesson retains its authored stable ID');
+const quantitative54Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===quantitative54Id),quantitative54Exercise=quantitative54Lesson.selfCheck;
+check(quantitative54Exercise?.id==='pcr-lesson-5-4'&&quantitative54Lesson.body==='Авторский конспект о количественной оценке'&&quantitative54Lesson.videoUrl.endsWith('quantitative54.mp4')&&quantitative54Lesson.videoAutoplay===true&&JSON.stringify(quantitative54Lesson.resources)===quantitative54Resources,'quantitative self-check preserves lesson text, media, autoplay and resources');
+const quantitative54Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===quantitative54Id).selfCheck;
+check(quantitative54Public.stages.map(s=>s.questions.length).join(',')==='4,4'&&quantitative54Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'quantitative learner payload has eight questions without keys or explanations');
+check(quantitative54Public.stages[0].questions[2].image.url==='/self-check/pcr-quantification-lesson-5-4.png'&&quantitative54Public.stages[1].table.rows[2][2].includes('7,2 × 10² копий/мл')&&quantitative54Public.stages[1].body.includes('условия задания 8 указаны отдельно'),'calibration graph, source units and separate U-104 condition survive transport');
+check((await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data.latest===null,'first quantitative visit reveals no worked answers');
+const quantitative54Answers={'pcr54-q1':1,'pcr54-q2':0,'pcr54-q3':2,'pcr54-q4':1,'pcr54-q5':2,'pcr54-q6':0,'pcr54-q7':0,'pcr54-q8':1};
+const quantitative54Incomplete={...quantitative54Answers};delete quantitative54Incomplete['pcr54-q8'];
+check((await request('self-check','POST',{lessonId:quantitative54Id,answers:quantitative54Incomplete},student)).status===400,'quantitative submission requires all eight answers');
+check((await request('self-check','POST',{lessonId:quantitative54Id,answers:{...quantitative54Answers,'pcr54-q3':'2'}},student)).status===400,'malformed calibration choice is rejected');
+check((await request('self-check','POST',{lessonId:quantitative54Id,answers:quantitative54Answers},{})).status===401,'quantitative submission requires sign-in');
+const quantitative54Result=await request('self-check','POST',{lessonId:quantitative54Id,answers:{...quantitative54Answers,extra:0}},student);
+check(quantitative54Result.status===200&&quantitative54Result.data.correct===8&&quantitative54Result.data.total===8&&quantitative54Result.data.score===100&&!('message'in quantitative54Result.data),'source quantitative key earns eight points without invented result bands');
+const quantitative54Questions=quantitative54Exercise.stages.flatMap(s=>s.questions);
+check(quantitative54Result.data.review.length===8&&quantitative54Result.data.review.every((q,i)=>q.explanation===quantitative54Questions[i].explanation)&&quantitative54Public.stages.flatMap(s=>s.questions).every((q,i)=>q.reference===quantitative54Questions[i].reference)&&!('extra'in quantitative54Result.data.answers),'completed quantitative review retains source explanations with references from the lesson context');
+const quantitative54Restored=(await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data;
+check(quantitative54Restored.latest.answers['pcr54-q3']===2&&quantitative54Restored.latest.total===8&&quantitative54Restored.history.length===1,'quantitative answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+quantitative54Id)).data.latest===null,'quantitative attempts remain learner-private');
+const quantitative54WrongUnit=await request('self-check','POST',{lessonId:quantitative54Id,answers:{...quantitative54Answers,'pcr54-q4':0}},student);
+check(quantitative54WrongUnit.data.correct===7&&quantitative54WrongUnit.data.score===88&&quantitative54WrongUnit.data.review[3].correct===1,'wrong quantitative unit loses exactly one point');
+const quantitative54BelowLimit=await request('self-check','POST',{lessonId:quantitative54Id,answers:{...quantitative54Answers,'pcr54-q6':1}},student);
+check(quantitative54BelowLimit.data.correct===7&&quantitative54BelowLimit.data.review[5].correct===0,'detection below the quantification limit is distinguished from a negative result');
+const quantitative54Low=await request('self-check','POST',{lessonId:quantitative54Id,answers:Object.fromEntries(Object.entries(quantitative54Answers).map(([id,v])=>[id,(v+1)%3]))},student);
+check(quantitative54Low.data.correct===0&&quantitative54Low.data.total===8&&quantitative54Low.data.score===0,'all incorrect quantitative choices produce zero out of eight');
+const quantitative54History=(await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data;
+check(quantitative54History.history.length===4&&quantitative54History.bestScore===100,'quantitative retries retain history and best score');
+const quantitative54Save=(await request('state')).data;
+check((await request('course','PUT',{course:quantitative54Save.course,revision:quantitative54Save.revision})).status===200&&(await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data.history.length===4,'author save retains graph, table, references and quantitative attempt version');
+check((await request('self-check?lessonId='+repeats53Id,'GET',undefined,student)).data.history.length===4,'quantitative exercise preserves lesson 5.3 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
