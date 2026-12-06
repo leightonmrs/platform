@@ -48,6 +48,8 @@ Lesson 4.4 “Наблюдение за запуском и сохранение
 
 Lesson 5.1 self-check “Форма кривой, фон и пороговый цикл Cq/Ct” attaches to the existing lesson “Результат анализа и клинический вывод” (`l9`). Its eight source questions retain the two PNG graphs embedded in the document body, accessible enlargement and the per-question video timecodes. Three stages preserve the source order (3 + 1 + 4). Scores are out of 8; the source specifies no pass threshold or score bands. Existing lesson title, text, video and resources are retained, and private attempts use the existing self-check service.
 
+Lesson 5.2 “Валидность серии и отдельного образца” (`l10`) includes eight source questions in three stages (2 + 4 + 2): series controls, individual samples in S-057 and the common-control deviation in S-058. The original positive-control graph and both source tables are retained. The changed condition for question 6 stays explicit beside the original S-057 table. Scores are out of 8 with source explanations after submission; no score bands, pass threshold or timecodes are invented. Existing lesson media and private attempt history use the established service.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -71,6 +73,7 @@ node scripts/test-self-check-lesson42.mjs
 node scripts/test-self-check-lesson43.mjs
 node scripts/test-self-check-lesson44.mjs
 node scripts/test-self-check-lesson51.mjs
+node scripts/test-self-check-lesson52.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

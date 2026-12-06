@@ -691,6 +691,43 @@ const curves51Save=(await request('state')).data;
 check((await request('course','PUT',{course:curves51Save.course,revision:curves51Save.revision})).status===200&&(await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data.history.length===4,'author save retains both graphs, video references and the eight-question attempt version');
 check((await request('self-check?lessonId='+monitor44Id,'GET',undefined,student)).data.history.length===4,'curve exercise preserves lesson 4.4 attempt history');
 
+// Lesson 5.2 reuses the existing stable l10 lesson.
+const validity52Id='l10',validity52Fixture=(await request('state')).data;
+const validity52Edited=validity52Fixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===validity52Id);
+validity52Edited.title='Валидность серии и отдельного образца';validity52Edited.body='Авторский конспект о валидности';validity52Edited.videoUrl='https://example.test/validity52.mp4';const validity52Resources=JSON.stringify(validity52Edited.resources);
+check((await request('course','PUT',{course:validity52Fixture.course,revision:validity52Fixture.revision})).status===200,'validity lesson retains the existing stable l10 ID');
+const validity52Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===validity52Id),validity52Exercise=validity52Lesson.selfCheck;
+check(validity52Exercise?.id==='pcr-lesson-5-2'&&validity52Lesson.title==='Валидность серии и отдельного образца'&&validity52Lesson.body==='Авторский конспект о валидности'&&validity52Lesson.videoUrl.endsWith('validity52.mp4')&&JSON.stringify(validity52Lesson.resources)===validity52Resources,'validity self-check preserves the lesson title, text, video and resources');
+const validity52Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===validity52Id).selfCheck;
+check(validity52Public.stages.map(s=>s.questions.length).join(',')==='2,4,2'&&validity52Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'validity learner state has eight questions without keys or explanations');
+check(validity52Public.stages[0].questions[1].image.url==='/self-check/pcr-validity-lesson-5-2.png','original positive-control graph survives learner transport');
+check(validity52Public.stages[1].table.rows[2].join('|')==='У-43|Отсутствует|Отсутствует'&&validity52Public.stages[1].body.includes('В задании 6')&&validity52Public.stages[2].table.rows[1].join('|')==='У-52|Отсутствует|Соответствует критерию'&&validity52Public.stages[2].body.includes('У К− появился целевой сигнал'),'both source tables and the changed condition for question six survive transport');
+check((await request('self-check?lessonId='+validity52Id,'GET',undefined,student)).data.latest===null,'first validity visit reveals no worked answers');
+const validity52Answers={'pcr52-q1':1,'pcr52-q2':2,'pcr52-q3':0,'pcr52-q4':2,'pcr52-q5':1,'pcr52-q6':0,'pcr52-q7':1,'pcr52-q8':2};
+const validity52Incomplete={...validity52Answers};delete validity52Incomplete['pcr52-q8'];
+check((await request('self-check','POST',{lessonId:validity52Id,answers:validity52Incomplete},student)).status===400,'validity submission requires all eight answers');
+check((await request('self-check','POST',{lessonId:validity52Id,answers:{...validity52Answers,'pcr52-q2':'2'}},student)).status===400,'malformed positive-control graph choice is rejected');
+check((await request('self-check','POST',{lessonId:validity52Id,answers:validity52Answers},{})).status===401,'validity submission requires sign-in');
+const validity52Result=await request('self-check','POST',{lessonId:validity52Id,answers:{...validity52Answers,extra:0}},student);
+check(validity52Result.status===200&&validity52Result.data.correct===8&&validity52Result.data.total===8&&validity52Result.data.score===100&&!('message'in validity52Result.data),'source validity key earns eight points without invented score bands');
+const validity52Questions=validity52Exercise.stages.flatMap(s=>s.questions);
+check(validity52Result.data.review.length===8&&validity52Result.data.review.every((q,i)=>q.explanation===validity52Questions[i].explanation)&&!('extra'in validity52Result.data.answers),'completed validity submission reveals all eight source explanations');
+const validity52Restored=(await request('self-check?lessonId='+validity52Id,'GET',undefined,student)).data;
+check(validity52Restored.latest.answers['pcr52-q2']===2&&validity52Restored.latest.total===8&&validity52Restored.history.length===1,'validity answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+validity52Id)).data.latest===null,'validity attempts remain private to the learner');
+const validity52WrongGraph=await request('self-check','POST',{lessonId:validity52Id,answers:{...validity52Answers,'pcr52-q2':0}},student);
+check(validity52WrongGraph.data.correct===7&&validity52WrongGraph.data.score===88&&validity52WrongGraph.data.review[1].isCorrect===false&&validity52WrongGraph.data.review[1].correct===2,'wrong positive-control interpretation loses exactly one point');
+const validity52Changed=await request('self-check','POST',{lessonId:validity52Id,answers:{...validity52Answers,'pcr52-q6':2}},student);
+check(validity52Changed.data.correct===7&&validity52Changed.data.review[5].correct===0,'changed internal-control condition is graded against its own source answer');
+const validity52WrongAnswers=Object.fromEntries(Object.entries(validity52Answers).map(([id,v])=>[id,(v+1)%3]));
+const validity52Low=await request('self-check','POST',{lessonId:validity52Id,answers:validity52WrongAnswers},student);
+check(validity52Low.data.correct===0&&validity52Low.data.total===8&&validity52Low.data.score===0,'all incorrect validity choices produce zero out of eight');
+const validity52History=(await request('self-check?lessonId='+validity52Id,'GET',undefined,student)).data;
+check(validity52History.history.length===4&&validity52History.bestScore===100,'validity retries retain previous attempts and the best score');
+const validity52Save=(await request('state')).data;
+check((await request('course','PUT',{course:validity52Save.course,revision:validity52Save.revision})).status===200&&(await request('self-check?lessonId='+validity52Id,'GET',undefined,student)).data.history.length===4,'author save retains graph, both tables and versioned attempt history');
+check((await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data.history.length===4,'validity exercise preserves lesson 5.1 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
