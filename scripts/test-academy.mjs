@@ -221,7 +221,7 @@ const movedState=(await request('state')).data;
 check(movedState.course.modules[0].lessons.at(-1).id==='l3'&&movedState.course.modules[0].lessons.at(-2).id==='custom-tube-lesson','legacy live course moves lesson after existing custom lessons');
 check(JSON.stringify(movedState.course.modules[0].lessons.at(-1))===JSON.stringify(preservedLesson),'moving retains full lesson content, video, resources and self-check');
 const persistedLayout=await database.prepare('SELECT data FROM courses WHERE id=?').bind('main').first();
-check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===3,'move persists in D1 as a versioned content update');
+check(JSON.parse(persistedLayout.data).modules[0].lessons.at(-1).id==='l3'&&JSON.parse(persistedLayout.data).layoutVersion===4,'move persists in D1 as a versioned content update');
 const learnerAfterMove=(await request('state','GET',undefined,student)).data;
 check(learnerAfterMove.notes.l3==='Заметка до переноса'&&learnerAfterMove.completed.includes('l3'),'moving preserves personal notes and completed status');
 check((await request('self-check?lessonId=l3','GET',undefined,student)).data.history.length===variantHistoryBefore.length,'moving preserves self-check attempts');
@@ -727,6 +727,47 @@ check(validity52History.history.length===4&&validity52History.bestScore===100,'v
 const validity52Save=(await request('state')).data;
 check((await request('course','PUT',{course:validity52Save.course,revision:validity52Save.revision})).status===200&&(await request('self-check?lessonId='+validity52Id,'GET',undefined,student)).data.history.length===4,'author save retains graph, both tables and versioned attempt history');
 check((await request('self-check?lessonId='+curves51Id,'GET',undefined,student)).data.history.length===4,'validity exercise preserves lesson 5.1 attempt history');
+
+// Lesson 5.3 is inserted once after l10, preserving the existing live course.
+const repeats53Id='pcr-late-signal-repeats',repeats53Fixture=(await request('state')).data;
+const repeats53Edited=repeats53Fixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===repeats53Id);
+repeats53Edited.title='Поздний сигнал и расхождение повторов';repeats53Edited.body='Авторский конспект о повторах';repeats53Edited.videoUrl='https://example.test/repeats53.mp4';const repeats53Resources=JSON.stringify(repeats53Edited.resources);
+check((await request('course','PUT',{course:repeats53Fixture.course,revision:repeats53Fixture.revision})).status===200,'repeat lesson retains its stable ID after the one-time content update');
+const repeats53Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===repeats53Id),repeats53Exercise=repeats53Lesson.selfCheck;
+check(repeats53Exercise?.id==='pcr-lesson-5-3'&&repeats53Lesson.title==='Поздний сигнал и расхождение повторов'&&repeats53Lesson.body==='Авторский конспект о повторах'&&repeats53Lesson.videoUrl.endsWith('repeats53.mp4')&&JSON.stringify(repeats53Lesson.resources)===repeats53Resources,'repeat self-check preserves the lesson title, text, video and resources');
+const repeats53Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===repeats53Id).selfCheck;
+check(repeats53Public.stages.map(s=>s.questions.length).join(',')==='4,4'&&repeats53Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'repeat learner state has eight questions without keys or explanations');
+check(repeats53Public.stages[0].questions[1].image.url==='/self-check/pcr-late-signal-lesson-5-3.png','original two-panel comparison graph survives learner transport');
+check(repeats53Public.stages[1].table.rows.map(r=>r.join('|')).join(';')==='Повтор 1|Порог не пересечён|Соответствует критерию;Повтор 2|Позднее пересечение порога|Соответствует критерию'&&repeats53Public.stages[1].body.includes('В задании 8'),'source repeat observations and the new-sample condition survive transport');
+check((await request('self-check?lessonId='+repeats53Id,'GET',undefined,student)).data.latest===null,'first repeat visit reveals no worked answers');
+const repeats53Answers={'pcr53-q1':1,'pcr53-q2':0,'pcr53-q3':2,'pcr53-q4':1,'pcr53-q5':0,'pcr53-q6':2,'pcr53-q7':1,'pcr53-q8':0};
+const repeats53Incomplete={...repeats53Answers};delete repeats53Incomplete['pcr53-q8'];
+check((await request('self-check','POST',{lessonId:repeats53Id,answers:repeats53Incomplete},student)).status===400,'repeat submission requires all eight answers');
+check((await request('self-check','POST',{lessonId:repeats53Id,answers:{...repeats53Answers,'pcr53-q2':'2'}},student)).status===400,'malformed graph-comparison choice is rejected');
+check((await request('self-check','POST',{lessonId:repeats53Id,answers:repeats53Answers},{})).status===401,'repeat submission requires sign-in');
+const repeats53Result=await request('self-check','POST',{lessonId:repeats53Id,answers:{...repeats53Answers,extra:0}},student);
+check(repeats53Result.status===200&&repeats53Result.data.correct===8&&repeats53Result.data.total===8&&repeats53Result.data.score===100&&!('message'in repeats53Result.data),'source repeat key earns eight points without invented score bands');
+const repeats53Questions=repeats53Exercise.stages.flatMap(s=>s.questions);
+check(repeats53Result.data.review.length===8&&repeats53Result.data.review.every((q,i)=>q.explanation===repeats53Questions[i].explanation)&&!('extra'in repeats53Result.data.answers),'completed repeat submission reveals all eight source explanations');
+const repeats53Restored=(await request('self-check?lessonId='+repeats53Id,'GET',undefined,student)).data;
+check(repeats53Restored.latest.answers['pcr53-q2']===0&&repeats53Restored.latest.total===8&&repeats53Restored.history.length===1,'repeat answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+repeats53Id)).data.latest===null,'repeat attempts remain private to the learner');
+const repeats53WrongGraph=await request('self-check','POST',{lessonId:repeats53Id,answers:{...repeats53Answers,'pcr53-q2':1}},student);
+check(repeats53WrongGraph.data.correct===7&&repeats53WrongGraph.data.score===88&&repeats53WrongGraph.data.review[1].isCorrect===false&&repeats53WrongGraph.data.review[1].correct===0,'wrong graph-comparison interpretation loses exactly one point');
+const repeats53Changed=await request('self-check','POST',{lessonId:repeats53Id,answers:{...repeats53Answers,'pcr53-q6':0}},student);
+check(repeats53Changed.data.correct===7&&repeats53Changed.data.review[5].correct===2,'repeat disagreement action is graded against the source instruction');
+const repeats53WrongAnswers=Object.fromEntries(Object.entries(repeats53Answers).map(([id,v])=>[id,(v+1)%3]));
+const repeats53Low=await request('self-check','POST',{lessonId:repeats53Id,answers:repeats53WrongAnswers},student);
+check(repeats53Low.data.correct===0&&repeats53Low.data.total===8&&repeats53Low.data.score===0,'all incorrect repeat choices produce zero out of eight');
+const repeats53History=(await request('self-check?lessonId='+repeats53Id,'GET',undefined,student)).data;
+check(repeats53History.history.length===4&&repeats53History.bestScore===100,'repeat retries retain previous attempts and the best score');
+const repeats53Save=(await request('state')).data;
+check((await request('course','PUT',{course:repeats53Save.course,revision:repeats53Save.revision})).status===200&&(await request('self-check?lessonId='+repeats53Id,'GET',undefined,student)).data.history.length===4,'author save retains the graph, repeat table and versioned attempt history');
+check((await request('self-check?lessonId='+validity52Id,'GET',undefined,student)).data.history.length===4,'repeat exercise preserves lesson 5.2 attempt history');
+
+const repeats53Placement=(await request('state')).data.course.modules.find(m=>m.lessons.some(l=>l.id==='l10'));
+check(repeats53Placement.lessons[repeats53Placement.lessons.findIndex(l=>l.id==='l10')+1]?.id===repeats53Id,'lesson 5.3 is placed immediately after lesson 5.2');
+check((await request('state')).data.course.modules.flatMap(m=>m.lessons).filter(l=>l.id===repeats53Id).length===1,'repeated course reads do not duplicate lesson 5.3');
 
 console.log(`${checks} smoke checks passed.`);
 

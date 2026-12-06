@@ -50,6 +50,8 @@ Lesson 5.1 self-check “Форма кривой, фон и пороговый �
 
 Lesson 5.2 “Валидность серии и отдельного образца” (`l10`) includes eight source questions in three stages (2 + 4 + 2): series controls, individual samples in S-057 and the common-control deviation in S-058. The original positive-control graph and both source tables are retained. The changed condition for question 6 stays explicit beside the original S-057 table. Scores are out of 8 with source explanations after submission; no score bands, pass threshold or timecodes are invented. Existing lesson media and private attempt history use the established service.
 
+Lesson 5.3 “Поздний сигнал и расхождение повторов” includes eight source questions, the original two-panel graph and the S-061 repeat table. A bounded `layoutVersion: 4` update reuses an existing exact-title lesson or adds it after `l10`, preserving all other lesson text, media and later author edits. The self-check has two stages (4 + 4), private attempts and scoring out of 8. No thresholds or timecodes are invented.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -74,6 +76,7 @@ node scripts/test-self-check-lesson43.mjs
 node scripts/test-self-check-lesson44.mjs
 node scripts/test-self-check-lesson51.mjs
 node scripts/test-self-check-lesson52.mjs
+node scripts/test-self-check-lesson53.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
