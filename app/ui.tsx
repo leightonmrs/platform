@@ -43,7 +43,7 @@ export default function Academy({initial}:{initial:Course}){
  return <div className="app-shell">
   {mobile&&<div className="mobile-scrim" onClick={()=>setMobile(false)}/>}
   <aside className={`sidebar ${mobile?'is-open':''}`}>
-   <button className="brand kamlab-brand" aria-label={PLATFORM_NAME} onClick={()=>nav('catalog')}><span className="brand-symbol"><Dna size={27}/></span><span>КАМЛАБ<span className="brand-sub">Институт Лабораторной Медицины</span></span></button>
+   <button className="brand kamlab-brand" aria-label={PLATFORM_NAME} onClick={()=>nav('catalog')}><img className="brand-logo" src="/kamlab-logo.png" alt="" width={44} height={44}/><span>КАМЛАБ<span className="brand-sub">Институт Лабораторной Медицины</span></span></button>
    <div className="workspace-label">ОБРАЗОВАТЕЛЬНАЯ ПЛАТФОРМА</div>
    <nav className="main-nav">{navItems.map(([v,title,Icon])=><button key={v} className={(view===v||v==='program'&&view==='lesson')?'active':''} onClick={()=>nav(v)}><Icon size={20}/>{title}{v==='program'&&<span className="nav-count">{course.modules.length}</span>}</button>)}</nav>
    <div className="sidebar-course"><span className="tiny-label">ТЕКУЩИЙ КУРС</span><div className="sidebar-course-icon"><Dna size={22}/></div><strong>{data?.course.title??'Основы ПЦР'}</strong><p>{course.level}</p><div className="mini-track"><span style={{width:`${percent}%`}}/></div><div className="sidebar-progress"><span>Ваш прогресс</span><strong>{percent}%</strong></div></div>
