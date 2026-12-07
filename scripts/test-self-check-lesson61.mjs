@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import ts from 'typescript';
+import {renderToStaticMarkup} from 'react-dom/server';
+import React from 'react';
+const nativeRequire=createRequire(import.meta.url);
+function compile(path,overrides={}){const out=ts.transpileModule(readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,m={exports:{}};new Function('require','module','exports',out)(name=>overrides[name]??nativeRequire(name),m,m.exports);return m.exports;}
+const course=compile('app/course.ts'),flow=compile('app/self-check-flow.ts'),version=compile('app/content-version.ts');
+const service=compile('app/self-check-service.ts',{'./self-check-flow':flow,'./content-version':version}),data61=compile('app/self-check-lesson61-data.ts'),exercise=data61.lesson61SelfCheck;
+const defaults=compile('app/self-check-data.ts',{'./course':course,'./self-check-lesson33-data':compile('app/self-check-lesson33-data.ts',{'./course':course}),...Object.fromEntries([12,13,14,22,23,24,31,32,34,41,42,43,44,51,52,53,54,61].map(n=>['./self-check-lesson'+n+'-data',compile('app/self-check-lesson'+n+'-data.ts')]))});
+const schema=compile('app/validation.ts',{'./course':course}).courseSchema;
+const questions=exercise.stages.flatMap(s=>s.questions),keys=[1,2,0,2,1,0,1,2],answers=Object.fromEntries(keys.map((v,i)=>['pcr61-q'+(i+1),v]));
+let checks=0;function check(ok,label){assert.ok(ok,label);checks++;console.log('PASS',label);}
+check(questions.length===8&&questions.every((q,i)=>q.options.length===3&&q.correct===keys[i]),'eight source questions retain the key Б В А В Б А Б В');
+check(exercise.stages.map(s=>s.questions.length).join(',')==='4,4','identification and validity precede the report-preview stage');
+const figure1=questions[0].image,figure2=exercise.stages[1].image;
+check(createHash('sha256').update(readFileSync('public'+figure1.url)).digest('hex')==='3f1d1f714d900e467458ffc5d395fbc92827a590ee0d7b4c765f29d0f1548079'&&createHash('sha256').update(readFileSync('public'+figure2.url)).digest('hex')==='8c0a17104fcd20690059d9d40224749fe7f8cf16a8dbd0df29c13378cd716093','both original request/draft and report-preview figures are retained byte-for-byte');
+check(figure1.alt.includes('У-204')&&figure1.alt.includes('У-240')&&figure2.alt.includes('У-207')&&figure2.alt.includes('У-208'),'accessible source descriptions retain the sample mismatch and the two reporting cases');
+const ranges=['0:48–2:06','0:48–2:06','2:06–2:58','2:06–2:58','2:58–5:07','2:58–5:07','5:07–7:03','5:07–7:03'];
+check(questions.every((q,i)=>q.reference.includes(ranges[i]))&&!exercise.resultMessages&&exercise.durationLabel==='Около 10 минут','four source video ranges remain attached without invented score bands');
+for(let mask=0;mask<256;mask++){const input=Object.fromEntries(keys.map((v,i)=>['pcr61-q'+(i+1),(mask&(1<<i))?v:(v+1)%3])),r=service.gradeSelfCheck(exercise,input),n=keys.filter((_,i)=>mask&(1<<i)).length;assert.equal(r.correct,n);assert.equal(r.total,8);assert.equal(r.score,Math.round(n/8*100));}
+check(true,'all 256 answer combinations produce exact scores out of eight');
+check(!flow.canOpenSelfCheckStage(exercise,Object.fromEntries(Object.entries(answers).slice(0,3)),1)&&flow.canOpenSelfCheckStage(exercise,Object.fromEntries(Object.entries(answers).slice(0,4)),1),'report previews open after the four identification and validity questions');
+for(const invalid of [undefined,3,'1'])assert.throws(()=>service.gradeSelfCheck(exercise,{...answers,'pcr61-q1':invalid}),/INCOMPLETE/);check(true,'identification question requires a valid explicit choice');
+const c=structuredClone(course.initialCourse),target=course.allLessons(c).find(l=>l.id===data61.lesson61Id);target.title=exercise.title;target.body='Авторский конспект';target.videoUrl='https://example.test/report61.mp4';target.videoAutoplay=true;const before=JSON.stringify(c),resources=JSON.stringify(target.resources),order=c.modules.flatMap(m=>m.lessons.map(l=>l.id)).join(',');defaults.attachDefaultSelfCheck(c,'main');
+check(target.selfCheck.id===exercise.id&&target.title===exercise.title&&target.body==='Авторский конспект'&&target.videoUrl.endsWith('report61.mp4')&&target.videoAutoplay&&JSON.stringify(target.resources)===resources&&c.modules.flatMap(m=>m.lessons.map(l=>l.id)).join(',')===order,'authored lesson retains its stable ID, title, text, media, autoplay, resources and position');
+const disabled=JSON.parse(before);course.allLessons(disabled).find(l=>l.id===target.id).selfCheck=null;defaults.attachDefaultSelfCheck(disabled,'main');check(course.allLessons(disabled).find(l=>l.id===target.id).selfCheck===null,'explicit author exercise removal remains respected');
+const edited=structuredClone(c);course.allLessons(edited).find(l=>l.id===target.id).selfCheck.title='Редакция автора';defaults.attachDefaultSelfCheck(edited,'main');check(course.allLessons(edited).find(l=>l.id===target.id).selfCheck.title==='Редакция автора','saved author exercises are not overwritten');
+const other=JSON.parse(before);defaults.attachDefaultSelfCheck(other,'another-course');check(!course.allLessons(other).find(l=>l.id===target.id).selfCheck,'default exercise is confined to the main course');
+const publicExercise=course.allLessons(course.hideAnswerKeys(structuredClone(c))).find(l=>l.id===target.id).selfCheck;
+check(publicExercise.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'learner payload hides all answer keys and worked explanations');
+function renderAt(stage,result=null){const states=[stage,answers,result,[],false,false,''];let i=0;const hooks={...React,useState(){return [states[i++],()=>{}];},useEffect(){},useRef(){return {current:null};}};const C=compile('app/self-check.tsx',{'react':hooks,'./self-check-flow':flow}).default;return renderToStaticMarkup(React.createElement(C,{exercise:publicExercise,lessonId:target.id,courseId:'main',signedIn:false,onReading(){}}));}
+const initial=renderAt(0),preview=renderAt(1);
+check((initial.match(/type="radio"/g)??[]).length===12&&initial.includes(figure1.url)&&!initial.includes(figure2.url)&&!initial.includes('В видео —'),'first stage shows the source identification figure without premature report previews or review references');
+check((preview.match(/type="radio"/g)??[]).length===12&&preview.includes(figure2.url)&&!preview.includes(figure1.url)&&preview.includes('Используйте рисунок для заданий 5–7'),'second stage shows the source report previews for questions 5–7');
+for(const n of [0,4,7,8]){const input=Object.fromEntries(keys.map((v,i)=>['pcr61-q'+(i+1),i<n?v:(v+1)%3])),r=service.gradeSelfCheck(exercise,input),review=renderAt(1,{id:'saved',createdAt:'2026-12-07T00:00:00Z',...r});assert.ok(review.includes(' / 8')&&questions.every(q=>review.includes(q.explanation)&&review.includes(q.reference))&&review.includes(figure1.url)&&review.includes(figure2.url));}
+check(true,'completed review contains both figures, eight explanations and four video ranges at all score boundaries');
+const saved=schema.parse(c);check(await version.contentVersion(course.allLessons(saved).find(l=>l.id===target.id).selfCheck)===await version.contentVersion(exercise),'author JSON roundtrip preserves the exercise version');
+console.log(`${checks} lesson 6.1 checks passed.`);

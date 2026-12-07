@@ -54,6 +54,8 @@ Lesson 5.3 “Поздний сигнал и расхождение повтор
 
 Lesson 5.4 “Качественное и количественное исследование” (`8d3f2949-f67c-4cdd-9d09-e8e752a53ea7`) includes eight source questions in two stages (4 + 4), the original calibration graph, the sample-result table and all three video review ranges. The existing lesson keeps its text, media and position. Private attempt history and scoring out of 8 use the established service; no score bands or pass threshold are invented.
 
+Lesson 6.1 “Оформление лабораторного заключения” (`l11`) includes eight source questions in two stages (4 + 4), both original identification and report-preview figures, and four video review ranges. The existing authored lesson keeps its title, text, media, resources and position. Private attempts and scoring out of 8 use the established service; no result bands or pass threshold are invented.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -80,6 +82,7 @@ node scripts/test-self-check-lesson51.mjs
 node scripts/test-self-check-lesson52.mjs
 node scripts/test-self-check-lesson53.mjs
 node scripts/test-self-check-lesson54.mjs
+node scripts/test-self-check-lesson61.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

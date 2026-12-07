@@ -1,3 +1,4 @@
+import { lesson61SelfCheck,lesson61Id } from './self-check-lesson61-data';
 import { lesson54SelfCheck,lesson54Id } from './self-check-lesson54-data';
 import { lesson53SelfCheck,findLesson53 } from './self-check-lesson53-data';
 import { lesson52SelfCheck,lesson52Id } from './self-check-lesson52-data';
@@ -39,7 +40,7 @@ export const lesson11SelfCheck:SelfCheck={
  ],
 };
 export function attachDefaultSelfCheck(course:Course,courseId:string){
- if(courseId==='main')for(const [id,exercise] of [['l1',lesson11SelfCheck],['l2',lesson12SelfCheck],['l3',lesson13SelfCheck],[lesson14Id,lesson14SelfCheck],[lesson22Id,lesson22SelfCheck],[lesson23Id,lesson23SelfCheck],[lesson24Id,lesson24SelfCheck],[lesson31Id,lesson31SelfCheck],[lesson32Id,lesson32SelfCheck],[lesson34Id,lesson34SelfCheck],[lesson41Id,lesson41SelfCheck],[lesson42Id,lesson42SelfCheck],[lesson43Id,lesson43SelfCheck],[lesson44Id,lesson44SelfCheck],[lesson51Id,lesson51SelfCheck],[lesson52Id,lesson52SelfCheck],[lesson54Id,lesson54SelfCheck]] as const){const lesson=allLessons(course).find(l=>l.id===id);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(exercise);}
+ if(courseId==='main')for(const [id,exercise] of [['l1',lesson11SelfCheck],['l2',lesson12SelfCheck],['l3',lesson13SelfCheck],[lesson14Id,lesson14SelfCheck],[lesson22Id,lesson22SelfCheck],[lesson23Id,lesson23SelfCheck],[lesson24Id,lesson24SelfCheck],[lesson31Id,lesson31SelfCheck],[lesson32Id,lesson32SelfCheck],[lesson34Id,lesson34SelfCheck],[lesson41Id,lesson41SelfCheck],[lesson42Id,lesson42SelfCheck],[lesson43Id,lesson43SelfCheck],[lesson44Id,lesson44SelfCheck],[lesson51Id,lesson51SelfCheck],[lesson52Id,lesson52SelfCheck],[lesson54Id,lesson54SelfCheck],[lesson61Id,lesson61SelfCheck]] as const){const lesson=allLessons(course).find(l=>l.id===id);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(exercise);}
  if(courseId==='main'){const lesson=findLesson33(course);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(lesson33SelfCheck);}
  if(courseId==='main'){const lesson=findLesson53(course);if(lesson&&lesson.selfCheck===undefined)lesson.selfCheck=structuredClone(lesson53SelfCheck);}
  return course;

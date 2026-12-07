@@ -804,6 +804,40 @@ const quantitative54Save=(await request('state')).data;
 check((await request('course','PUT',{course:quantitative54Save.course,revision:quantitative54Save.revision})).status===200&&(await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data.history.length===4,'author save retains graph, table, references and quantitative attempt version');
 check((await request('self-check?lessonId='+repeats53Id,'GET',undefined,student)).data.history.length===4,'quantitative exercise preserves lesson 5.3 attempt history');
 
+// Lesson 6.1 reuses the authored l11 report-writing lesson.
+const report61Id='l11',report61Fixture=(await request('state')).data;
+const report61Edited=report61Fixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===report61Id);
+report61Edited.title='Оформление лабораторного заключения';report61Edited.body='Авторский конспект о заключении';report61Edited.videoUrl='https://example.test/report61.mp4';report61Edited.videoAutoplay=true;const report61Resources=JSON.stringify(report61Edited.resources);
+check((await request('course','PUT',{course:report61Fixture.course,revision:report61Fixture.revision})).status===200,'report-writing lesson retains its existing l11 ID');
+const report61Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===report61Id),report61Exercise=report61Lesson.selfCheck;
+check(report61Exercise?.id==='pcr-lesson-6-1'&&report61Lesson.title==='Оформление лабораторного заключения'&&report61Lesson.body==='Авторский конспект о заключении'&&report61Lesson.videoUrl.endsWith('report61.mp4')&&report61Lesson.videoAutoplay===true&&JSON.stringify(report61Lesson.resources)===report61Resources,'report self-check preserves authored lesson content and media');
+const report61Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===report61Id).selfCheck;
+check(report61Public.stages.map(s=>s.questions.length).join(',')==='4,4'&&report61Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'report learner payload has eight questions without keys or explanations');
+check(report61Public.stages[0].questions[0].image.url==='/self-check/pcr-report-identification-lesson-6-1.png'&&report61Public.stages[1].image.url==='/self-check/pcr-report-preview-lesson-6-1.png','both original report figures survive learner transport');
+check((await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data.latest===null,'first report-writing visit reveals no worked answers');
+const report61Answers={'pcr61-q1':1,'pcr61-q2':2,'pcr61-q3':0,'pcr61-q4':2,'pcr61-q5':1,'pcr61-q6':0,'pcr61-q7':1,'pcr61-q8':2},report61Incomplete={...report61Answers};delete report61Incomplete['pcr61-q8'];
+check((await request('self-check','POST',{lessonId:report61Id,answers:report61Incomplete},student)).status===400,'report submission requires all eight answers including the approved release');
+check((await request('self-check','POST',{lessonId:report61Id,answers:{...report61Answers,'pcr61-q1':'1'}},student)).status===400,'malformed identification choice is rejected');
+check((await request('self-check','POST',{lessonId:report61Id,answers:report61Answers},{})).status===401,'report submission requires sign-in');
+const report61Result=await request('self-check','POST',{lessonId:report61Id,answers:{...report61Answers,extra:0}},student);
+check(report61Result.status===200&&report61Result.data.correct===8&&report61Result.data.total===8&&report61Result.data.score===100&&!('message'in report61Result.data),'source report-writing key earns eight points without invented result bands');
+const report61Questions=report61Exercise.stages.flatMap(s=>s.questions);
+check(report61Result.data.review.length===8&&report61Result.data.review.every((q,i)=>q.explanation===report61Questions[i].explanation)&&report61Public.stages.flatMap(s=>s.questions).every((q,i)=>q.reference===report61Questions[i].reference)&&!('extra'in report61Result.data.answers),'completed report review retains source explanations and video references');
+const report61Restored=(await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data;
+check(report61Restored.latest.answers['pcr61-q1']===1&&report61Restored.latest.total===8&&report61Restored.history.length===1,'report answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+report61Id)).data.latest===null,'report attempts remain learner-private');
+const report61WrongUnit=await request('self-check','POST',{lessonId:report61Id,answers:{...report61Answers,'pcr61-q5':0}},student);
+check(report61WrongUnit.data.correct===7&&report61WrongUnit.data.score===88&&report61WrongUnit.data.review[4].correct===1,'wrong reporting unit loses exactly one point');
+const report61InvalidSample=await request('self-check','POST',{lessonId:report61Id,answers:{...report61Answers,'pcr61-q4':0}},student);
+check(report61InvalidSample.data.correct===7&&report61InvalidSample.data.review[3].correct===2,'accepted series cannot replace the mandatory individual-sample control');
+const report61Low=await request('self-check','POST',{lessonId:report61Id,answers:Object.fromEntries(Object.entries(report61Answers).map(([id,v])=>[id,(v+1)%3]))},student);
+check(report61Low.data.correct===0&&report61Low.data.total===8&&report61Low.data.score===0,'all incorrect report choices produce zero out of eight');
+const report61History=(await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data;
+check(report61History.history.length===4&&report61History.bestScore===100,'report retries retain history and best score');
+const report61Save=(await request('state')).data;
+check((await request('course','PUT',{course:report61Save.course,revision:report61Save.revision})).status===200&&(await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data.history.length===4,'author save retains both figures, references and report attempt version');
+check((await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data.history.length===4,'report-writing exercise preserves lesson 5.4 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
