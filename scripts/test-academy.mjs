@@ -898,6 +898,32 @@ const quality63Save=(await request('state')).data;
 check((await request('course','PUT',{course:quality63Save.course,revision:quality63Save.revision})).status===200&&(await request('self-check?lessonId='+quality63Id,'GET',undefined,student)).data.history.length===3,'quality exercise retains versioned attempt history after an author save');
 check((await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data.history.length===4,'quality exercise preserves lesson 6.2 attempt history');
 
+// Lesson 6.4 uses the existing authored nonconformity and corrective-action lesson.
+const action64Id='6b74cb63-34c8-4d01-9d6f-e7300f56f6b0',action64Fixture=(await request('state')).data;
+const action64Module=action64Fixture.course.modules.find(m=>m.lessons.some(l=>l.id===quality63Id));
+const action64Edited={...structuredClone(action64Module.lessons.find(l=>l.id==='l11')),id:action64Id,title:'Несоответствия и корректирующие действия',body:'Авторский конспект о несоответствиях',videoUrl:'https://example.test/action64.mp4',videoAutoplay:true,selfCheck:undefined,caseStudy:undefined};action64Module.lessons.splice(action64Module.lessons.findIndex(l=>l.id===quality63Id)+1,0,action64Edited);const action64Resources=JSON.stringify(action64Edited.resources);
+check((await request('course','PUT',{course:action64Fixture.course,revision:action64Fixture.revision})).status===200,'corrective-action lesson keeps its authored stable ID');
+const action64Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===action64Id),action64Exercise=action64Lesson.selfCheck;
+check(action64Exercise?.id==='pcr-lesson-6-4'&&action64Lesson.title===action64Edited.title&&action64Lesson.body===action64Edited.body&&action64Lesson.videoUrl===action64Edited.videoUrl&&action64Lesson.videoAutoplay===true&&JSON.stringify(action64Lesson.resources)===action64Resources,'corrective-action self-check preserves authored text, video, autoplay and resources');
+const action64Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===action64Id).selfCheck;
+check(action64Public.stages.map(s=>s.questions.length).join(',')==='4,2,2'&&action64Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'corrective-action learner payload has eight questions in three stages without worked answers');
+check(action64Public.stages[0].questions[0].image.url==='/self-check/pcr-nonconformity-lesson-6-4.png'&&action64Public.stages[2].body.includes('Б‑426')&&action64Public.stages[2].body.includes('в полном бланке и полученных данных единица была')&&action64Public.stages[2].questions[1].prompt.includes('В одной единица снова пропущена'),'original figure and the separate mobile-summary case survive validated learner transport');
+check((await request('self-check?lessonId='+action64Id,'GET',undefined,student)).data.latest===null,'first corrective-action visit reveals no worked answers');
+const action64Answers={'pcr64-q1':1,'pcr64-q2':2,'pcr64-q3':0,'pcr64-q4':1,'pcr64-q5':0,'pcr64-q6':2,'pcr64-q7':1,'pcr64-q8':0},action64Incomplete={...action64Answers};delete action64Incomplete['pcr64-q8'];
+check((await request('self-check','POST',{lessonId:action64Id,answers:action64Incomplete},student)).status===400,'corrective-action submission requires all eight choices');
+check((await request('self-check','POST',{lessonId:action64Id,answers:action64Answers},{})).status===401,'corrective-action submission requires sign-in');
+const action64Result=await request('self-check','POST',{lessonId:action64Id,answers:action64Answers},student),action64Questions=action64Exercise.stages.flatMap(s=>s.questions);
+check(action64Result.status===200&&action64Result.data.correct===8&&action64Result.data.total===8&&action64Result.data.score===100&&!('message'in action64Result.data)&&action64Result.data.review.length===8&&action64Result.data.review.every((q,i)=>q.explanation===action64Questions[i].explanation)&&action64Public.stages.flatMap(s=>s.questions).every((q,i)=>q.reference===action64Questions[i].reference),'source corrective-action key earns eight points and reveals all explanations with source video references');
+const action64Restored=(await request('self-check?lessonId='+action64Id,'GET',undefined,student)).data;
+check(action64Restored.latest.answers['pcr64-q4']===1&&action64Restored.history.length===1&&(await request('self-check?lessonId='+action64Id)).data.latest===null,'corrective-action attempt restores for its learner and stays private');
+const action64WrongCorrection=await request('self-check','POST',{lessonId:action64Id,answers:{...action64Answers,'pcr64-q4':2}},student);
+check(action64WrongCorrection.data.correct===7&&action64WrongCorrection.data.score===88&&action64WrongCorrection.data.review[3].correct===1,'correction of the individual report is distinguished from corrective action for future updates');
+const action64WrongEffectiveness=await request('self-check','POST',{lessonId:action64Id,answers:{...action64Answers,'pcr64-q8':2}},student);
+check(action64WrongEffectiveness.data.correct===7&&action64WrongEffectiveness.data.review[7].correct===0,'a new omission in one of five summaries fails the source effectiveness criterion despite earlier testing');
+const action64Save=(await request('state')).data;
+check((await request('course','PUT',{course:action64Save.course,revision:action64Save.revision})).status===200&&(await request('self-check?lessonId='+action64Id,'GET',undefined,student)).data.history.length===3,'corrective-action exercise retains versioned attempt history after author save');
+check((await request('self-check?lessonId='+quality63Id,'GET',undefined,student)).data.history.length===3,'corrective-action exercise preserves lesson 6.3 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }

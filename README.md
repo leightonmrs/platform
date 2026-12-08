@@ -60,6 +60,8 @@ Lesson 6.2 “Обсуждение результата с клиницисто�
 
 Lesson 6.3 “Внутренний контроль качества и внешняя оценка” (`48e14640-ac44-44bd-8113-08a7fa3eb025`) includes eight source questions in two stages (4 + 4), the original IQC journal/chart and EQA report, and all three video review ranges. The authored lesson retains its text, video, resources and position. Private attempts and scoring out of 8 use the established service; the 95–105 interval remains explicitly educational, with no invented score bands or pass threshold.
 
+Lesson 6.4 “Несоответствия и корректирующие действия” (`6b74cb63-34c8-4d01-9d6f-e7300f56f6b0`) includes eight source questions in three stages (4 + 2 + 2), the original full-report/summary comparison and the separate B-426 mobile-summary case for questions 7–8. All source explanations and three video review ranges appear after submission. The existing authored lesson retains its text, video, resources and position; private attempts and scoring out of 8 use the established service, without invented score bands or a pass threshold.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -89,6 +91,7 @@ node scripts/test-self-check-lesson54.mjs
 node scripts/test-self-check-lesson61.mjs
 node scripts/test-self-check-lesson62.mjs
 node scripts/test-self-check-lesson63.mjs
+node scripts/test-self-check-lesson64.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs
