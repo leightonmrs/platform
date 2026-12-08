@@ -13,6 +13,11 @@ export const attempts = sqliteTable('attempts', {
   id: text('id').primaryKey(), userId: text('user_id').notNull(), lessonId: text('lesson_id').notNull(),
   score: integer('score').notNull(), passed: integer('passed').notNull(), createdAt: text('created_at').notNull(),
 });
+export const quizSessions = sqliteTable('quiz_sessions', {
+  userId: text('user_id').notNull(), courseId: text('course_id').notNull(), lessonId: text('lesson_id').notNull(), version: text('version').notNull(),
+  id: text('id').notNull(), answers: text('answers').notNull(), startedAt: integer('started_at').notNull(), deadlineAt: integer('deadline_at').notNull(),
+  submittedAt: integer('submitted_at'), correctCount: integer('correct_count'), score: integer('score'), passed: integer('passed'),
+}, t => [primaryKey({ columns: [t.userId, t.courseId, t.lessonId, t.version] })]);
 export const learners = sqliteTable('learners', {
   userId: text('user_id').primaryKey(), name: text('name').notNull(), joinedAt: text('joined_at').notNull(),
 });

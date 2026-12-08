@@ -62,6 +62,8 @@ Lesson 6.3 “Внутренний контроль качества и внеш
 
 Lesson 6.4 “Несоответствия и корректирующие действия” (`6b74cb63-34c8-4d01-9d6f-e7300f56f6b0`) includes eight source questions in three stages (4 + 2 + 2), the original full-report/summary comparison and the separate B-426 mobile-summary case for questions 7–8. All source explanations and three video review ranges appear after submission. The existing authored lesson retains its text, video, resources and position; private attempts and scoring out of 8 use the established service, without invented score bands or a pass threshold.
 
+The “Итоговая аттестация” section contains the 20-question final test from `KAMLAB_Itogovyy_Test_20(1).docx`, all six source module groups and the original question 13 graph. Passing requires at least 16 correct answers out of 20. A persistent server-side run starts only on “Начать тест” and expires after 1,800 seconds. Individual choices are autosaved; refreshing or reopening retains the original deadline. Expiry grades only answers saved before the deadline, with omissions worth zero. Submitted results are immutable and duplicate requests are idempotent; explicit retries retain the best passing completion. Answer keys appear only after submission. The existing author editor preserves the timer, pass count and graph. A bounded `finalExamVersion: 1` content update adds the assessment to the main course without replacing its authored lessons or uploaded media. The schema-only `quiz_sessions` migration is applied by Sites before deployment.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -69,6 +71,7 @@ Use the Sites setup and build helpers. Generate migrations with `npm run db:gene
 ```
 node node_modules/typescript/bin/tsc --noEmit
 node --import ./scripts/sites-env.mjs scripts/test-academy.mjs
+node scripts/test-final-exam.mjs
 node scripts/test-self-check.mjs
 node scripts/test-self-check-lesson12.mjs
 node scripts/test-self-check-lesson13.mjs

@@ -1,5 +1,5 @@
 export type Resource = { id: string; title: string; url: string; kind: 'source' | 'file' };
-export type Question = { id: string; prompt: string; options: string[]; correct: number; explanation: string };
+export type Question = { id: string; prompt: string; options: string[]; correct: number; explanation: string; section?: string; image?: SelfCheckImage };
 export type SelfCheckImage = { url: string; alt: string; caption: string };
 type SelfCheckQuestionBase = { id: string; number: number; prompt: string; explanation: string; image?: SelfCheckImage; reference?: string };
 export type SelfCheckQuestion = SelfCheckQuestionBase & (
@@ -16,11 +16,11 @@ export type CaseQuestion = { id: string; number: number; prompt: string; choices
 export type CaseStage = { id: string; title: string; body: string; tableCaption?: string; table?: { headers: string[]; rows: string[][] }; rule?: string; questions: CaseQuestion[] };
 export type CaseSolution = { introduction: string; report?: string; physician?: string; checklist?: string };
 export type CaseStudy = { id: string; title: string; subtitle: string; introduction: string; format?: 'case' | 'practicum'; instructions?: string; stages: CaseStage[]; solution?: CaseSolution };
-export type Lesson = { selfCheck?: SelfCheck | null; caseStudy?: CaseStudy | null; id: string; title: string; type: 'reading' | 'video' | 'quiz'; minutes: number; body: string; videoUrl: string; videoAutoplay?: boolean; resources: Resource[]; questions: Question[] };
+export type Lesson = { selfCheck?: SelfCheck | null; caseStudy?: CaseStudy | null; assessment?: { timeLimitSeconds: number; passCount: number }; id: string; title: string; type: 'reading' | 'video' | 'quiz'; minutes: number; body: string; videoUrl: string; videoAutoplay?: boolean; resources: Resource[]; questions: Question[] };
 export type Module = { id: string; title: string; description: string; lessons: Lesson[] };
 export const PLATFORM_NAME = 'Институт Лабораторной Медицины КАМЛАБ';
 export type Commerce = { priceKzt: number; paymentUrl: string; published: boolean; category: string };
-export type Course = { layoutVersion?: number; commerce?: Commerce; title: string; subtitle: string; organization: string; author: string; level: string; passScore: number; modules: Module[] };
+export type Course = { layoutVersion?: number; finalExamVersion?: number; commerce?: Commerce; title: string; subtitle: string; organization: string; author: string; level: string; passScore: number; modules: Module[] };
 export const SOURCE = {
   nhgri: { id: 'nhgri', title: 'NHGRI · Polymerase Chain Reaction', url: 'https://www.genome.gov/about-genomics/fact-sheets/Polymerase-Chain-Reaction-Fact-Sheet', kind: 'source' as const },
   miqe: { id: 'miqe', title: 'Bustin et al., 2025 · MIQE 2.0', url: 'https://pubmed.ncbi.nlm.nih.gov/40272429/', kind: 'source' as const },

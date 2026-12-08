@@ -14,7 +14,7 @@ export async function GET(req:Request){try{
   const results=await db().batch([
    db().prepare('SELECT lesson_id FROM progress WHERE user_id=?').bind(user.userId),
    db().prepare('SELECT lesson_id,body FROM notes WHERE user_id=?').bind(user.userId),
-   db().prepare('SELECT lesson_id,score,passed,created_at FROM attempts WHERE user_id=? ORDER BY created_at DESC').bind(user.userId),
+   db().prepare('SELECT id,lesson_id,score,passed,created_at FROM attempts WHERE user_id=? ORDER BY created_at DESC').bind(user.userId),
   ]);
   completed=(results[0].results as any[]).filter(r=>keys.has(r.lesson_id)).map(r=>keys.get(r.lesson_id)!);
   notes=Object.fromEntries((results[1].results as any[]).filter(r=>keys.has(r.lesson_id)).map(r=>[keys.get(r.lesson_id),r.body]));

@@ -15,23 +15,23 @@ let checks=0;
 async function request(path,method='GET',body,user=owner,extra={}){const outgoing=new Request(base+'/api/'+path,{method,headers:{...user,...(body&&!(body instanceof FormData)?{'Content-Type':'application/json'}:{}),...extra},body:body?(body instanceof FormData?body:JSON.stringify(body)):undefined});const r=await mf.dispatchFetch(outgoing.url,{method,headers:Object.fromEntries(outgoing.headers),body:body?new Uint8Array(await outgoing.arrayBuffer()):undefined});const text=await r.text();let data;try{data=JSON.parse(text);}catch{data=text;}return {status:r.status,data,headers:Object.fromEntries(r.headers)};}
 function check(ok,label){assert.ok(ok,label);checks++;console.log('PASS',label);}
 const anon=await request('state','GET',undefined,{});if(anon.status!==200)console.log('Preview failure',anon);check(anon.status===200&&!anon.data.isOwner&&!anon.data.user,'anonymous preview');check(anon.data.course.modules.at(-1).lessons.at(-1).questions.every(q=>!('correct'in q)),'answers hidden from preview');
-let state=(await request('state')).data;check(state.isOwner&&state.course.modules.length===6,'owner initializes course');
+let state=(await request('state')).data;check(state.isOwner&&state.course.modules.length===7,'owner initializes course');
 const other=(await request('state','GET',undefined,student)).data;check(!other.isOwner&&other.course.modules.at(-1).lessons.at(-1).questions.every(q=>!('correct'in q)),'student cannot access answer key');
 check((await request('course','PUT',{course:state.course,revision:state.revision},student)).status===403,'student cannot edit course');
 check((await request('progress','POST',{lessonId:'l1',completed:true},{})).status===401,'anonymous writes denied');
 check((await request('progress','POST',{lessonId:'l1',completed:true},owner,{Origin:'https://other.example.test'})).status===403,'cross-origin writes denied');
 await request('notes','PUT',{lessonId:'l1',body:'Личная тестовая заметка'});check((await request('state')).data.notes.l1==='Личная тестовая заметка','notes persist');check(!(await request('state','GET',undefined,student)).data.notes.l1,'notes isolated per user');
 await request('progress','POST',{lessonId:'l1',completed:true});await request('progress','POST',{lessonId:'l1',completed:true});check((await request('state')).data.completed.filter(id=>id==='l1').length===1,'completion is idempotent');
-check((await request('progress','POST',{lessonId:'l12',completed:true})).status===400,'quiz completion cannot be forged');check((await request('certificate')).status===403,'certificate locked until complete');
-check((await request('quiz','POST',{lessonId:'l12',answers:{}})).status===400,'incomplete quiz rejected');
-const quiz=state.course.modules.at(-1).lessons.at(-1),answers=Object.fromEntries(quiz.questions.map(q=>[q.id,q.correct]));const pass=await request('quiz','POST',{lessonId:'l12',answers});check(pass.status===200&&pass.data.score===100&&pass.data.passed,'server grades correct answers');
-const wrong=Object.fromEntries(quiz.questions.map(q=>[q.id,(q.correct+1)%q.options.length]));const fail=await request('quiz','POST',{lessonId:'l12',answers:wrong});check(fail.data.score===0&&!fail.data.passed&&(await request('state')).data.completed.includes('l12'),'unsuccessful retry preserves prior pass');
+check((await request('progress','POST',{lessonId:'pcr-final-test',completed:true})).status===400,'quiz completion cannot be forged');check((await request('certificate')).status===403,'certificate locked until complete');
+check((await request('quiz','POST',{lessonId:'pcr-final-test',answers:{}})).status===409,'timed test cannot be submitted before server start');
+const quiz=state.course.modules.at(-1).lessons.at(-1),answers=Object.fromEntries(quiz.questions.map(q=>[q.id,q.correct]));const firstQuizSession=(await request('quiz','POST',{lessonId:quiz.id,action:'start'})).data.session;const pass=await request('quiz','POST',{lessonId:quiz.id,sessionId:firstQuizSession.id,answers});check(pass.status===200&&pass.data.session.result.score===100&&pass.data.session.result.passed,'server grades correct timed answers');
+const wrong=Object.fromEntries(quiz.questions.map(q=>[q.id,(q.correct+1)%q.options.length]));const repeatQuizSession=(await request('quiz','POST',{lessonId:quiz.id,action:'start',restart:true})).data.session;const fail=await request('quiz','POST',{lessonId:quiz.id,sessionId:repeatQuizSession.id,answers:wrong});check(fail.data.session.result.score===0&&!fail.data.session.result.passed&&(await request('state')).data.completed.includes('pcr-final-test'),'unsuccessful timed retry preserves prior pass');
 check((await request('course','PUT',{course:state.course,revision:state.revision-1})).status===409,'stale author revision rejected');
 const invalid=structuredClone(state.course);invalid.modules[0].lessons[0].resources[0].url='javascript:alert(1)';check((await request('course','PUT',{course:invalid,revision:state.revision})).status===400,'unsafe resource links rejected');
 const saved=await request('course','PUT',{course:state.course,revision:state.revision});check(saved.status===200&&saved.data.revision===state.revision+1,'author changes persist');
 const f=new FormData();f.append('file',new Blob(['%PDF-1.4\nQA only\n%%EOF'],{type:'application/pdf'}),'qa.pdf');const uploaded=await request('upload','POST',f);check(uploaded.status===200&&uploaded.data.url.startsWith('/api/files/'),'attachment upload');const file=await request('files/'+uploaded.data.id);check(file.status===200&&file.data.startsWith('%PDF-1.4'),'attachment retrieval');check((await request('files/'+uploaded.data.id,'GET',undefined,{})).status===401,'private attachments require sign in');
 for(const l of state.course.modules.flatMap(m=>m.lessons).filter(l=>l.type!=='quiz'))await request('progress','POST',{lessonId:l.id,completed:true});const cert=await request('certificate');check(cert.status===200&&cert.data.includes('Подтверждение завершения курса'),'certificate unlocks after all requirements');
-const modified=structuredClone(state.course);modified.passScore=79;const reset=await request('course','PUT',{course:modified,revision:saved.data.revision});check(reset.data.resetQuizResults&&!(await request('state')).data.completed.includes('l12'),'assessment change invalidates old pass');
+const modified=structuredClone(state.course);modified.modules.at(-1).lessons.at(-1).assessment.passCount=17;const reset=await request('course','PUT',{course:modified,revision:saved.data.revision});check(reset.data.resetQuizResults&&!(await request('state')).data.completed.includes('pcr-final-test'),'assessment change invalidates old pass');
 await request('course','PUT',{course:state.course,revision:reset.data.revision});
 
 const catalog=(await request('catalog')).data;
@@ -70,7 +70,7 @@ check((await request('orders','GET',undefined,{})).status===401,'order history r
 const ownedOrders=(await request('orders','GET',undefined,student)).data;check(ownedOrders.items.length===1&&ownedOrders.items[0].status==='paid','learner sees confirmed own order');
 const outsider={'oai-authenticated-user-id':'qa-outsider','oai-authenticated-user-email':'outsider@example.test'};
 check((await request('orders','GET',undefined,outsider)).data.items.length===0,'order history isolated by user');
-check((await request('state')).data.course.modules.length===6,'original PCR programme preserved after catalogue operations');
+check((await request('state')).data.course.modules.length===7,'original PCR programme preserved after catalogue operations');
 
 const videoForm=new FormData();videoForm.append('file',new Blob(['0123456789abcdefghijklmnopqrstuvwxyz'],{type:'video/mp4'}),'lecture.mp4');
 const videoUpload=await request('upload','POST',videoForm);check(videoUpload.status===200&&videoUpload.data.type==='video/mp4','video upload accepted');
@@ -923,6 +923,64 @@ check(action64WrongEffectiveness.data.correct===7&&action64WrongEffectiveness.da
 const action64Save=(await request('state')).data;
 check((await request('course','PUT',{course:action64Save.course,revision:action64Save.revision})).status===200&&(await request('self-check?lessonId='+action64Id,'GET',undefined,student)).data.history.length===3,'corrective-action exercise retains versioned attempt history after author save');
 check((await request('self-check?lessonId='+quality63Id,'GET',undefined,student)).data.history.length===3,'corrective-action exercise preserves lesson 6.3 attempt history');
+
+// Final attestation: source document, strict count threshold and authoritative deadline.
+const finalState=(await request('state')).data,finalId='pcr-final-test',finalLesson=finalState.course.modules.flatMap(m=>m.lessons).find(l=>l.id===finalId);
+const finalKey=Object.fromEntries(finalLesson.questions.map(q=>[q.id,q.correct]));
+const finalUser={'oai-authenticated-user-id':'qa-final','oai-authenticated-user-email':'final@example.test'};
+const finalPath='quiz?lessonId='+finalId;
+check(finalState.course.modules.find(m=>m.id==='pcr-final-attestation').lessons.some(l=>l.id===finalId)&&finalLesson.questions.length===20&&finalLesson.assessment.timeLimitSeconds===1800&&finalLesson.assessment.passCount===16,'final attestation contains twenty source questions, thirty minutes and sixteen points to pass');
+check((await request(finalPath,'GET',undefined,{})).status===401&&(await request('quiz','POST',{lessonId:finalId,action:'start'},{})).status===401,'timed runs require sign-in for reads and writes');
+check((await request('quiz','POST',{lessonId:finalId,action:'start'},finalUser,{Origin:'https://other.example.test'})).status===403,'cross-origin timed starts are rejected');
+const finalFirst=(await request(finalPath,'GET',undefined,finalUser)).data;
+check(finalFirst.session===null&&finalFirst.history.length===0,'opening final attestation does not start the timer or expose answers');
+const finalStarted=await request('quiz','POST',{lessonId:finalId,action:'start'},finalUser),run=finalStarted.data.session;
+check(finalStarted.status===200&&run.deadlineAt-run.startedAt===1800000&&run.result===null&&Object.keys(run.answers).length===0,'server allocates one thirty-minute run with no review');
+const repeatedStarts=await Promise.all([request('quiz','POST',{lessonId:finalId,action:'start',restart:true},finalUser),request('quiz','POST',{lessonId:finalId,action:'start'},finalUser)]);
+check(repeatedStarts.every(r=>r.data.session.id===run.id&&r.data.session.deadlineAt===run.deadlineAt),'repeated or concurrent starts cannot reset an active deadline');
+check((await request('quiz','POST',{lessonId:finalId,sessionId:run.id,answers:{'pcr-final-q1':'1'}},finalUser)).status===400,'timed answers reject string indices');
+check((await request('quiz','PATCH',{lessonId:finalId,sessionId:run.id,questionId:'pcr-final-q1',value:4},finalUser)).status===400,'timed autosave rejects an out-of-range choice');
+const sixteen=Object.fromEntries(Object.entries(finalKey).slice(0,16));
+for(const [questionId,value] of Object.entries(sixteen))assert.equal((await request('quiz','PATCH',{lessonId:finalId,sessionId:run.id,questionId,value},finalUser)).status,200);
+const finalReload=(await request(finalPath,'GET',undefined,finalUser)).data;
+check(finalReload.session.id===run.id&&finalReload.session.deadlineAt===run.deadlineAt&&Object.keys(finalReload.session.answers).length===16&&finalReload.session.result===null&&!JSON.stringify(finalReload).includes('explanation'),'reload restores saved answers and the original deadline without any worked answers');
+check((await request(finalPath,'GET',undefined,student)).data.session===null,'a different learner cannot read the timed run');
+check((await request('quiz','PATCH',{lessonId:finalId,sessionId:run.id,questionId:'pcr-final-q1',value:1},student)).status===409,'a leaked session ID cannot be used by another learner');
+const finalPublic=(await request('state','GET',undefined,finalUser)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===finalId);
+check(finalPublic.questions[12].image.url==='/self-check/pcr-final-test-curves.png'&&new Set(finalPublic.questions.map(q=>q.section)).size===6&&finalPublic.questions.every(q=>!('correct'in q)&&!('explanation'in q)),'all six source sections and the question-thirteen graph reach the learner without answer keys');
+const boundaryPass=await request('quiz','POST',{lessonId:finalId,sessionId:run.id,answers:sixteen},finalUser);
+check(boundaryPass.data.session.result.correct===16&&boundaryPass.data.session.result.total===20&&boundaryPass.data.session.result.score===80&&boundaryPass.data.session.result.passed&&boundaryPass.data.session.result.review.length===20,'exactly sixteen correct answers pass; omissions score zero and all twenty answers appear after submission');
+const duplicateSubmits=await Promise.all([request('quiz','POST',{lessonId:finalId,sessionId:run.id,answers:finalKey},finalUser),request('quiz','POST',{lessonId:finalId,sessionId:run.id,answers:{}},finalUser)]);
+check(duplicateSubmits.every(r=>r.data.session.result.correct===16&&r.data.history.length===1),'duplicate submissions are immutable and create only one result');
+const afterSubmitPatch=await request('quiz','PATCH',{lessonId:finalId,sessionId:run.id,questionId:'pcr-final-q20',value:finalKey['pcr-final-q20']},finalUser);
+check(afterSubmitPatch.data.session.result.correct===16,'a submitted attempt cannot be changed by autosave');
+const failureRun=(await request('quiz','POST',{lessonId:finalId,action:'start',restart:true},finalUser)).data.session;
+check(failureRun.id!==run.id&&Object.keys(failureRun.answers).length===0,'an explicit retry creates a new clean timed attempt');
+check((await request('quiz','PATCH',{lessonId:finalId,sessionId:run.id,questionId:'pcr-final-q1',value:1},finalUser)).status===409,'stale-tab writes cannot alter a newer attempt');
+const boundaryFail=await request('quiz','POST',{lessonId:finalId,sessionId:failureRun.id,answers:Object.fromEntries(Object.entries(finalKey).slice(0,15))},finalUser);
+check(boundaryFail.data.session.result.correct===15&&boundaryFail.data.session.result.score===75&&!boundaryFail.data.session.result.passed&&(await request('state','GET',undefined,finalUser)).data.completed.includes(finalId),'fifteen points fail while a prior passing completion remains valid');
+const timeoutRun=(await request('quiz','POST',{lessonId:finalId,action:'start',restart:true},finalUser)).data.session;
+await request('quiz','PATCH',{lessonId:finalId,sessionId:timeoutRun.id,questionId:'pcr-final-q1',value:1},finalUser);
+await database.prepare('UPDATE quiz_sessions SET deadline_at=? WHERE id=?').bind(Date.now()-1000,timeoutRun.id).run();
+const timeoutResult=await request('quiz','POST',{lessonId:finalId,sessionId:timeoutRun.id,answers:finalKey,deadlineAt:Date.now()+1800000},finalUser);
+check(timeoutResult.data.session.result.correct===1&&timeoutResult.data.session.result.timedOut&&!timeoutResult.data.session.result.passed&&Object.keys(timeoutResult.data.session.result.answers).length===1,'late full answers and a forged deadline are ignored; only the previously saved answer counts');
+const getExpiryRun=(await request('quiz','POST',{lessonId:finalId,action:'start',restart:true},finalUser)).data.session;
+await database.prepare('UPDATE quiz_sessions SET deadline_at=? WHERE id=?').bind(Date.now()-1000,getExpiryRun.id).run();
+const expiredReads=await Promise.all([request(finalPath,'GET',undefined,finalUser),request(finalPath,'GET',undefined,finalUser)]);
+check(expiredReads.every(r=>r.data.session.result.correct===0&&r.data.session.result.timedOut&&r.data.history.length===4),'reopening or concurrent reads automatically finalize an expired empty run exactly once');
+const activeAfterExpiry=(await request('quiz','POST',{lessonId:finalId,action:'start',restart:true},finalUser)).data.session;
+const beforeBodyEdit=(await request('state')).data;beforeBodyEdit.course.modules.flatMap(m=>m.lessons).find(l=>l.id===finalId).body+='\n\nУточнение вступления.';
+check((await request('course','PUT',{course:beforeBodyEdit.course,revision:beforeBodyEdit.revision})).status===200&&(await request(finalPath,'GET',undefined,finalUser)).data.session.id===activeAfterExpiry.id,'editing the introduction preserves an active run and its deadline');
+const beforeRuleEdit=(await request('state')).data;beforeRuleEdit.course.modules.flatMap(m=>m.lessons).find(l=>l.id===finalId).assessment.timeLimitSeconds=1740;
+const changedRule=await request('course','PUT',{course:beforeRuleEdit.course,revision:beforeRuleEdit.revision});
+check(changedRule.data.resetQuizResults&&(await request(finalPath,'GET',undefined,finalUser)).data.session===null&&!(await request('state','GET',undefined,finalUser)).data.completed.includes(finalId),'changing timed assessment rules invalidates the old version and completion');
+check((await request('quiz','POST',{lessonId:finalId,sessionId:activeAfterExpiry.id,answers:finalKey},finalUser)).status===409,'an attempt from an obsolete assessment version cannot be submitted');
+const timedOther=(await request(route('state'))).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===finalId);
+check(timedOther.assessment.timeLimitSeconds===1800&&(await request(route('quiz')+'&lessonId='+finalId,'GET',undefined,finalUser)).status===402,'timed settings and access are isolated by course');
+// The existing untimed quiz path continues to support author-created course tests.
+const untimedFixture=(await request('state')).data,untimedLesson={...structuredClone(untimedFixture.course.modules.flatMap(m=>m.lessons).find(l=>l.id===finalId)),id:'qa-untimed-quiz',assessment:undefined};untimedFixture.course.modules[0].lessons.push(untimedLesson);
+check((await request('course','PUT',{course:untimedFixture.course,revision:untimedFixture.revision})).status===200,'author can retain an independent untimed quiz');
+check((await request('quiz','POST',{lessonId:untimedLesson.id,answers:{}},student)).status===400&&(await request('quiz','POST',{lessonId:untimedLesson.id,answers:finalKey},student)).data.passed,'untimed quizzes retain completeness validation and server grading');
 
 console.log(`${checks} smoke checks passed.`);
 
