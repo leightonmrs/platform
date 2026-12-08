@@ -8,7 +8,7 @@ const nativeRequire=createRequire(import.meta.url);
 function compile(path,overrides={}){const out=ts.transpileModule(readFileSync(path,'utf8'),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,m={exports:{}};new Function('require','module','exports',out)(name=>overrides[name]??nativeRequire(name),m,m.exports);return m.exports;}
 const course=compile('app/course.ts'),flow=compile('app/self-check-flow.ts'),version=compile('app/content-version.ts');
 const service=compile('app/self-check-service.ts',{'./self-check-flow':flow,'./content-version':version}),data24=compile('app/self-check-lesson24-data.ts'),exercise=data24.lesson24SelfCheck;
-const defaults=compile('app/self-check-data.ts',{'./course':course,'./self-check-lesson33-data':compile('app/self-check-lesson33-data.ts',{'./course':course}),...Object.fromEntries([12,13,14,22,23,24,31,32,34,41,42,43,44,51,52,53,54,61,62].map(n=>['./self-check-lesson'+n+'-data',compile('app/self-check-lesson'+n+'-data.ts')]))});
+const defaults=compile('app/self-check-data.ts',{'./course':course,'./self-check-lesson33-data':compile('app/self-check-lesson33-data.ts',{'./course':course}),...Object.fromEntries([12,13,14,22,23,24,31,32,34,41,42,43,44,51,52,53,54,61,62,63].map(n=>['./self-check-lesson'+n+'-data',compile('app/self-check-lesson'+n+'-data.ts')]))});
 const schema=compile('app/validation.ts',{'./course':course}).courseSchema;
 const keys=[1,0,2,1,2,0,1],questions=exercise.stages.flatMap(s=>s.questions),answers=Object.fromEntries(keys.map((v,i)=>['pcr24-q'+(i+1),v]));
 let checks=0;function check(ok,label){assert.ok(ok,label);checks++;console.log('PASS',label);}

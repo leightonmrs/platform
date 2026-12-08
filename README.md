@@ -58,6 +58,8 @@ Lesson 6.1 “Оформление лабораторного заключени
 
 Lesson 6.2 “Обсуждение результата с клиницистом” (`557293f7-5ac8-437a-9a03-f9f5e3fc95ce`) includes eight source questions in two stages (4 + 4), both original full-report/summary and B-214 report figures, and four video review ranges. The existing authored lesson retains its title, text, media, resources and position. Private attempts and scoring out of 8 use the established service; no result bands or pass threshold are invented.
 
+Lesson 6.3 “Внутренний контроль качества и внешняя оценка” (`48e14640-ac44-44bd-8113-08a7fa3eb025`) includes eight source questions in two stages (4 + 4), the original IQC journal/chart and EQA report, and all three video review ranges. The authored lesson retains its text, video, resources and position. Private attempts and scoring out of 8 use the established service; the 95–105 interval remains explicitly educational, with no invented score bands or pass threshold.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -86,6 +88,7 @@ node scripts/test-self-check-lesson53.mjs
 node scripts/test-self-check-lesson54.mjs
 node scripts/test-self-check-lesson61.mjs
 node scripts/test-self-check-lesson62.mjs
+node scripts/test-self-check-lesson63.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

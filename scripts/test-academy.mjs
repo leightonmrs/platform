@@ -872,6 +872,32 @@ const clinician62Save=(await request('state')).data;
 check((await request('course','PUT',{course:clinician62Save.course,revision:clinician62Save.revision})).status===200&&(await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data.history.length===4,'author save retains both figures, references and clinician attempt version');
 check((await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data.history.length===4,'clinician exercise preserves lesson 6.1 attempt history');
 
+// Lesson 6.3 uses the existing authored quality-control lesson.
+const quality63Id='48e14640-ac44-44bd-8113-08a7fa3eb025',quality63Fixture=(await request('state')).data;
+const quality63Module=quality63Fixture.course.modules.find(m=>m.lessons.some(l=>l.id===clinician62Id));
+const quality63Edited={...structuredClone(quality63Module.lessons.find(l=>l.id==='l11')),id:quality63Id,title:'Внутренний контроль качества и внешняя оценка',body:'Авторский конспект о контроле качества',videoUrl:'https://example.test/quality63.mp4',videoAutoplay:true,selfCheck:undefined,caseStudy:undefined};quality63Module.lessons.splice(quality63Module.lessons.findIndex(l=>l.id===clinician62Id)+1,0,quality63Edited);const quality63Resources=JSON.stringify(quality63Edited.resources);
+check((await request('course','PUT',{course:quality63Fixture.course,revision:quality63Fixture.revision})).status===200,'quality-control lesson keeps its authored stable ID');
+const quality63Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===quality63Id),quality63Exercise=quality63Lesson.selfCheck;
+check(quality63Exercise?.id==='pcr-lesson-6-3'&&quality63Lesson.body==='Авторский конспект о контроле качества'&&quality63Lesson.videoUrl.endsWith('quality63.mp4')&&quality63Lesson.videoAutoplay===true&&JSON.stringify(quality63Lesson.resources)===quality63Resources,'quality self-check preserves authored lesson content, video and resources');
+const quality63Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===quality63Id).selfCheck;
+check(quality63Public.stages.map(s=>s.questions.length).join(',')==='4,4'&&quality63Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'quality learner payload has eight questions without worked answers');
+check(quality63Public.stages[0].questions[1].image.url==='/self-check/pcr-iqc-journal-lesson-6-3.png'&&quality63Public.stages[1].questions[0].image.url==='/self-check/pcr-eqa-report-lesson-6-3.png'&&quality63Public.instructions.includes('критерии учебные'),'both original quality-control figures retain their educational context');
+check((await request('self-check?lessonId='+quality63Id,'GET',undefined,student)).data.latest===null,'first quality-control visit reveals no feedback');
+const quality63Answers={'pcr63-q1':1,'pcr63-q2':0,'pcr63-q3':2,'pcr63-q4':1,'pcr63-q5':0,'pcr63-q6':2,'pcr63-q7':1,'pcr63-q8':0},quality63Incomplete={...quality63Answers};delete quality63Incomplete['pcr63-q8'];
+check((await request('self-check','POST',{lessonId:quality63Id,answers:quality63Incomplete},student)).status===400,'quality submission requires all eight choices');
+check((await request('self-check','POST',{lessonId:quality63Id,answers:quality63Answers},{})).status===401,'quality submission requires sign-in');
+const quality63Result=await request('self-check','POST',{lessonId:quality63Id,answers:quality63Answers},student),quality63Questions=quality63Exercise.stages.flatMap(s=>s.questions);
+check(quality63Result.status===200&&quality63Result.data.correct===8&&quality63Result.data.total===8&&quality63Result.data.score===100&&quality63Result.data.review.every((q,i)=>q.explanation===quality63Questions[i].explanation),'source quality key earns eight points and reveals every source explanation');
+const quality63Restored=(await request('self-check?lessonId='+quality63Id,'GET',undefined,student)).data;
+check(quality63Restored.latest.answers['pcr63-q2']===0&&quality63Restored.history.length===1&&(await request('self-check?lessonId='+quality63Id)).data.latest===null,'quality attempt restores for its learner and stays private');
+const quality63OutOfRange=await request('self-check','POST',{lessonId:quality63Id,answers:{...quality63Answers,'pcr63-q3':0}},student);
+check(quality63OutOfRange.data.correct===7&&quality63OutOfRange.data.score===88&&quality63OutOfRange.data.review[2].correct===2,'the new 108 value is graded against the source 95–105 educational interval');
+const quality63Eqa=await request('self-check','POST',{lessonId:quality63Id,answers:{...quality63Answers,'pcr63-q5':1}},student);
+check(quality63Eqa.data.correct===7&&quality63Eqa.data.review[4].correct===0,'EQA evaluation follows the organizer assessment rather than numerical equality');
+const quality63Save=(await request('state')).data;
+check((await request('course','PUT',{course:quality63Save.course,revision:quality63Save.revision})).status===200&&(await request('self-check?lessonId='+quality63Id,'GET',undefined,student)).data.history.length===3,'quality exercise retains versioned attempt history after an author save');
+check((await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data.history.length===4,'quality exercise preserves lesson 6.2 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
