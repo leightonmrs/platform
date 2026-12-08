@@ -56,6 +56,8 @@ Lesson 5.4 “Качественное и количественное иссл�
 
 Lesson 6.1 “Оформление лабораторного заключения” (`l11`) includes eight source questions in two stages (4 + 4), both original identification and report-preview figures, and four video review ranges. The existing authored lesson keeps its title, text, media, resources and position. Private attempts and scoring out of 8 use the established service; no result bands or pass threshold are invented.
 
+Lesson 6.2 “Обсуждение результата с клиницистом” (`557293f7-5ac8-437a-9a03-f9f5e3fc95ce`) includes eight source questions in two stages (4 + 4), both original full-report/summary and B-214 report figures, and four video review ranges. The existing authored lesson retains its title, text, media, resources and position. Private attempts and scoring out of 8 use the established service; no result bands or pass threshold are invented.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -83,6 +85,7 @@ node scripts/test-self-check-lesson52.mjs
 node scripts/test-self-check-lesson53.mjs
 node scripts/test-self-check-lesson54.mjs
 node scripts/test-self-check-lesson61.mjs
+node scripts/test-self-check-lesson62.mjs
 node scripts/test-course-layout.mjs
 node scripts/test-case-study.mjs
 node scripts/test-practicum-lesson21.mjs

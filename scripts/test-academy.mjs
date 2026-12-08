@@ -838,6 +838,40 @@ const report61Save=(await request('state')).data;
 check((await request('course','PUT',{course:report61Save.course,revision:report61Save.revision})).status===200&&(await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data.history.length===4,'author save retains both figures, references and report attempt version');
 check((await request('self-check?lessonId='+quantitative54Id,'GET',undefined,student)).data.history.length===4,'report-writing exercise preserves lesson 5.4 attempt history');
 
+// Lesson 6.2 uses the existing authored clinician-discussion lesson.
+const clinician62Id='557293f7-5ac8-437a-9a03-f9f5e3fc95ce',clinician62Fixture=(await request('state')).data;
+const clinician62Module=clinician62Fixture.course.modules.find(m=>m.lessons.some(l=>l.id==='l11'));
+const clinician62Edited={...structuredClone(clinician62Module.lessons.find(l=>l.id==='l11')),id:clinician62Id,title:'Обсуждение результата с клиницистом',body:'Авторский конспект об обсуждении результата',videoUrl:'https://example.test/clinician62.mp4',videoAutoplay:true,selfCheck:undefined,caseStudy:undefined};clinician62Module.lessons.splice(clinician62Module.lessons.findIndex(l=>l.id==='l11')+1,0,clinician62Edited);const clinician62Resources=JSON.stringify(clinician62Edited.resources);
+check((await request('course','PUT',{course:clinician62Fixture.course,revision:clinician62Fixture.revision})).status===200,'clinician-discussion lesson retains its authored stable ID');
+const clinician62Lesson=(await request('state')).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===clinician62Id),clinician62Exercise=clinician62Lesson.selfCheck;
+check(clinician62Exercise?.id==='pcr-lesson-6-2'&&clinician62Lesson.body==='Авторский конспект об обсуждении результата'&&clinician62Lesson.videoUrl.endsWith('clinician62.mp4')&&clinician62Lesson.videoAutoplay===true&&JSON.stringify(clinician62Lesson.resources)===clinician62Resources,'clinician self-check preserves authored lesson content and media');
+const clinician62Public=(await request('state','GET',undefined,student)).data.course.modules.flatMap(m=>m.lessons).find(l=>l.id===clinician62Id).selfCheck;
+check(clinician62Public.stages.map(s=>s.questions.length).join(',')==='4,4'&&clinician62Public.stages.flatMap(s=>s.questions).every(q=>!('correct'in q)&&!('explanation'in q)),'clinician learner payload has eight questions without keys or explanations');
+check(clinician62Public.stages[0].questions[2].image.url==='/self-check/pcr-clinician-summary-lesson-6-2.png'&&clinician62Public.stages[1].image.url==='/self-check/pcr-clinician-report-lesson-6-2.png'&&clinician62Public.stages[1].body.includes('Задания 7–8 посвящены записи разговора по У-92'),'both original figures and the separate conversation-record context survive transport');
+check((await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data.latest===null,'first clinician-discussion visit reveals no worked answers');
+const clinician62Answers={'pcr62-q1':1,'pcr62-q2':2,'pcr62-q3':0,'pcr62-q4':2,'pcr62-q5':1,'pcr62-q6':0,'pcr62-q7':1,'pcr62-q8':0},clinician62Incomplete={...clinician62Answers};delete clinician62Incomplete['pcr62-q8'];
+check((await request('self-check','POST',{lessonId:clinician62Id,answers:clinician62Incomplete},student)).status===400,'clinician submission requires all eight answers');
+check((await request('self-check','POST',{lessonId:clinician62Id,answers:{...clinician62Answers,'pcr62-q3':'0'}},student)).status===400,'malformed summary-comparison choice is rejected');
+check((await request('self-check','POST',{lessonId:clinician62Id,answers:clinician62Answers},{})).status===401,'clinician submission requires sign-in');
+const clinician62Result=await request('self-check','POST',{lessonId:clinician62Id,answers:{...clinician62Answers,extra:0}},student);
+check(clinician62Result.status===200&&clinician62Result.data.correct===8&&clinician62Result.data.total===8&&clinician62Result.data.score===100&&!('message'in clinician62Result.data),'source clinician key earns eight points without invented result bands');
+const clinician62Questions=clinician62Exercise.stages.flatMap(s=>s.questions);
+check(clinician62Result.data.review.length===8&&clinician62Result.data.review.every((q,i)=>q.explanation===clinician62Questions[i].explanation)&&clinician62Public.stages.flatMap(s=>s.questions).every((q,i)=>q.reference===clinician62Questions[i].reference)&&!('extra'in clinician62Result.data.answers),'completed clinician review retains all source explanations and video references');
+const clinician62Restored=(await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data;
+check(clinician62Restored.latest.answers['pcr62-q3']===0&&clinician62Restored.latest.total===8&&clinician62Restored.history.length===1,'clinician answers and feedback restore after reopening');
+check((await request('self-check?lessonId='+clinician62Id)).data.latest===null,'clinician attempts remain learner-private');
+const clinician62WrongLimitation=await request('self-check','POST',{lessonId:clinician62Id,answers:{...clinician62Answers,'pcr62-q4':0}},student);
+check(clinician62WrongLimitation.data.correct===7&&clinician62WrongLimitation.data.score===88&&clinician62WrongLimitation.data.review[3].correct===2,'below-limit detection is distinguished from an unfinished investigation');
+const clinician62UnprovenCause=await request('self-check','POST',{lessonId:clinician62Id,answers:{...clinician62Answers,'pcr62-q8':2}},student);
+check(clinician62UnprovenCause.data.correct===7&&clinician62UnprovenCause.data.review[7].correct===0,'observed discrepancy is distinguished from an unverified cause');
+const clinician62Low=await request('self-check','POST',{lessonId:clinician62Id,answers:Object.fromEntries(Object.entries(clinician62Answers).map(([id,v])=>[id,(v+1)%3]))},student);
+check(clinician62Low.data.correct===0&&clinician62Low.data.total===8&&clinician62Low.data.score===0,'all incorrect clinician choices produce zero out of eight');
+const clinician62History=(await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data;
+check(clinician62History.history.length===4&&clinician62History.bestScore===100,'clinician retries retain history and best score');
+const clinician62Save=(await request('state')).data;
+check((await request('course','PUT',{course:clinician62Save.course,revision:clinician62Save.revision})).status===200&&(await request('self-check?lessonId='+clinician62Id,'GET',undefined,student)).data.history.length===4,'author save retains both figures, references and clinician attempt version');
+check((await request('self-check?lessonId='+report61Id,'GET',undefined,student)).data.history.length===4,'clinician exercise preserves lesson 6.1 attempt history');
+
 console.log(`${checks} smoke checks passed.`);
 
 } finally { await mf.dispose(); }
