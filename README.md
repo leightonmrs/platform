@@ -66,6 +66,8 @@ The “Итоговая аттестация” section contains the 20-question
 
 Email/password accounts are available at `/auth` on the public Site. Registration creates a learner identity; it cannot claim existing author rights by matching an email. Existing ChatGPT users can explicitly add a password from their account page, retaining the same user ID, course ownership, progress, notes and attempts. Every protected endpoint recognizes durable email sessions as well as the original trusted provider. Cookies use `__Host-`, Secure, HttpOnly and SameSite=Lax; 256-bit random session tokens are stored only as SHA-256 hashes and expire after 30 days. Passwords use native scrypt with OWASP's 16 MiB configuration (`N=16384`, `r=8`, `p=5`) and independent salts. Password changes rotate the current session and revoke other sessions. Rate limits are stored in D1. Recovery is administrator assisted: only the platform owner can issue a 30-minute, single-use reset link, and completing it revokes old sessions. Email delivery and email verification are not configured; the administrator shares a recovery link after checking the learner's request. The additive `0005_nosy_santa_claus` migration leaves existing course and learner records intact.
 
+Guest visitors can browse the public course catalogue and summaries. Opening any course, including a free course, requires an authenticated email or existing provider session. The server returns 401 for anonymous course-state requests and the catalogue marks course access as false until sign-in. Public HTML and the client bootstrap contain no default lesson text, video links, questions or model answers; deep lesson links retain their destination through sign-in. Existing learner records and author rights are unchanged.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -73,6 +75,7 @@ Use the Sites setup and build helpers. Generate migrations with `npm run db:gene
 ```
 node node_modules/typescript/bin/tsc --noEmit
 node --import ./scripts/sites-env.mjs scripts/test-academy.mjs
+node scripts/test-guest-gate.mjs
 node scripts/test-auth-ui.mjs
 node --import ./scripts/sites-env.mjs scripts/test-email-auth.mjs
 node scripts/test-final-exam.mjs

@@ -1,9 +1,8 @@
-import { getAuthenticatedUser } from '../../session-auth';
 import { allLessons,lessonKey,hideAnswerKeys } from '../../course';
-import { db,json,ensureMain,accessibleCourse,fail } from '../../server';
+import { db,json,ensureMain,accessibleCourse,fail,identity } from '../../server';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){try{
- const user=await getAuthenticatedUser();await ensureMain(user);const {id,row,course}=await accessibleCourse(req,user),isOwner=!!user&&row?.owner_id===user.userId;
+ const user=await identity();await ensureMain(user);const {id,row,course}=await accessibleCourse(req,user),isOwner=row.owner_id===user.userId;
  let completed:string[]=[],notes:Record<string,string>={},attempts:any[]=[],learners:any[]=[];
  const ls=allLessons(course),keys=new Map(ls.map(l=>[lessonKey(id,l.id),l.id]));
  if(user){

@@ -14,7 +14,7 @@ const student={'oai-authenticated-user-id':'qa-student','oai-authenticated-user-
 let checks=0;
 async function request(path,method='GET',body,user=owner,extra={}){const outgoing=new Request(base+'/api/'+path,{method,headers:{...user,...(body&&!(body instanceof FormData)?{'Content-Type':'application/json'}:{}),...extra},body:body?(body instanceof FormData?body:JSON.stringify(body)):undefined});const r=await mf.dispatchFetch(outgoing.url,{method,headers:Object.fromEntries(outgoing.headers),body:body?new Uint8Array(await outgoing.arrayBuffer()):undefined});const text=await r.text();let data;try{data=JSON.parse(text);}catch{data=text;}return {status:r.status,data,headers:Object.fromEntries(r.headers)};}
 function check(ok,label){assert.ok(ok,label);checks++;console.log('PASS',label);}
-const anon=await request('state','GET',undefined,{});if(anon.status!==200)console.log('Preview failure',anon);check(anon.status===200&&!anon.data.isOwner&&!anon.data.user,'anonymous preview');check(anon.data.course.modules.at(-1).lessons.at(-1).questions.every(q=>!('correct'in q)),'answers hidden from preview');
+const anon=await request('state','GET',undefined,{});check(anon.status===401,'anonymous course access requires sign-in');check(!('course'in anon.data)&&!('learners'in anon.data),'anonymous course response contains no teaching content or learner data');
 let state=(await request('state')).data;check(state.isOwner&&state.course.modules.length===7,'owner initializes course');
 const other=(await request('state','GET',undefined,student)).data;check(!other.isOwner&&other.course.modules.at(-1).lessons.at(-1).questions.every(q=>!('correct'in q)),'student cannot access answer key');
 check((await request('course','PUT',{course:state.course,revision:state.revision},student)).status===403,'student cannot edit course');
@@ -88,8 +88,8 @@ check(exercise.stages[1].table.rows[1][2]==='Появился сигнал ми�
 check(exercise.stages.flatMap(s=>s.questions.map(q=>q.correct)).join(',')==='1,2,0,1,2','answer key matches Б В А Б В');
 const learnerState=(await request('state','GET',undefined,student)).data;
 check(learnerState.course.modules[0].lessons[0].selfCheck.stages.every(s=>s.questions.every(q=>!('correct'in q)&&!('explanation'in q))),'self-check answer keys hidden from learner state');
-const anonSelf=(await request('state','GET',undefined,{})).data;
-check(anonSelf.course.modules[0].lessons[0].selfCheck.stages.every(s=>s.questions.every(q=>!('correct'in q)&&!('explanation'in q))),'answer keys hidden from anonymous preview');
+const anonSelf=await request('state','GET',undefined,{});
+check(anonSelf.status===401&&!('course'in anonSelf.data),'anonymous requests cannot obtain self-check questions or answer keys');
 check((await request('self-check?lessonId=l1','GET',undefined,{})).status===401,'self-check history requires sign in');
 const emptySelf=await request('self-check?lessonId=l1','GET',undefined,student);
 check(emptySelf.status===200&&emptySelf.data.latest===null&&emptySelf.data.history.length===0,'first attempt does not reveal feedback');
@@ -123,8 +123,9 @@ const caseState=(await request('state')).data,caseExercise=caseState.course.modu
 check(caseExercise?.id==='pcr-case-1-1'&&caseExercise.stages.length===2,'document case attached to existing PCR lesson');
 check(caseExercise.stages.flatMap(s=>s.questions).length===4&&caseExercise.stages[0].table.rows[0][2]==='К-013','four questions and identifier table match the source');
 for(const who of [student,{}]){
- const publicCase=(await request('state','GET',undefined,who)).data.course.modules[0].lessons[0].caseStudy;
- check(!publicCase.solution&&publicCase.stages.every(s=>s.questions.every(q=>!('modelAnswer' in q))),'case solution hidden from '+(who===student?'student':'anonymous')+' course state');
+ const caseState=await request('state','GET',undefined,who);
+ if(who===student){const publicCase=caseState.data.course.modules[0].lessons[0].caseStudy;check(!publicCase.solution&&publicCase.stages.every(s=>s.questions.every(q=>!('modelAnswer' in q))),'case solution hidden from student course state');}
+ else check(caseState.status===401&&!('course'in caseState.data),'anonymous users cannot obtain case questions or model answers');
 }
 check((await request('case-study?lessonId=l1','GET',undefined,{})).status===401,'anonymous case history denied');
 const caseEmpty=(await request('case-study?lessonId=l1','GET',undefined,student)).data;
