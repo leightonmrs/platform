@@ -36,6 +36,13 @@
       "when": 1796754549380,
       "tag": "0004_nice_overlord",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796795344613,
+      "tag": "0005_nosy_santa_claus",
+      "breakpoints": true
     }
   ]
 }

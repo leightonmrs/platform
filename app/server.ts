@@ -3,18 +3,18 @@ import { attachDefaultCaseStudy } from './case-study-data';
 import { applyMainCourseContent } from './course-content';
 import { applyFinalExamContent } from './final-exam-data';
 import { env } from 'cloudflare:workers';
-import { getChatGPTUser, type ChatGPTUser } from './chatgpt-auth';
+import { getAuthenticatedUser,type AppUser } from './session-auth';
 import { initialCourse, commerce, PLATFORM_NAME, type Course } from './course';
 export function db() { if (!env.DB) throw new Error('Хранилище временно недоступно'); return env.DB; }
 export function json(data: unknown, status = 200) { return Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } }); }
-export async function identity() { const u = await getChatGPTUser(); if (!u) throw new Error('AUTH'); return u; }
+export async function identity() { const u = await getAuthenticatedUser(); if (!u) throw new Error('AUTH'); return u; }
 export function sameOrigin(req: Request) { const origin = req.headers.get('origin'); if (origin && origin !== new URL(req.url).origin) throw new Error('ORIGIN'); }
 export type CourseRecord = { id: string; owner_id: string; data: string; revision: number };
 export function requestedCourseId(req:Request) { const id=new URL(req.url).searchParams.get('courseId')??'main'; if(!idValid(id))throw new Error('NOT_FOUND');return id; }
 export async function courseRecord(id='main') { return await db().prepare('SELECT * FROM courses WHERE id = ?').bind(id).first<CourseRecord>(); }
-export async function ensureMain(user:ChatGPTUser|null) {
+export async function ensureMain(user:AppUser|null) {
  let row=await courseRecord();
- if(user&&!row){await db().prepare('INSERT OR IGNORE INTO courses (id,owner_id,data,revision,updated_at) VALUES (?,?,?,?,?)').bind('main',user.userId,JSON.stringify(initialCourse),1,new Date().toISOString()).run();row=await courseRecord();}
+ if(user?.method==='chatgpt'&&!row){await db().prepare('INSERT OR IGNORE INTO courses (id,owner_id,data,revision,updated_at) VALUES (?,?,?,?,?)').bind('main',user.userId,JSON.stringify(initialCourse),1,new Date().toISOString()).run();row=await courseRecord();}
  // Content updates run outside schema migrations and retain the current live
  // course, including uploaded media, custom lessons and all stable lesson IDs.
  for(let retry=0;row&&retry<3;retry++) {
@@ -30,14 +30,14 @@ export async function ensureMain(user:ChatGPTUser|null) {
 }
 export async function requireOwner(id='main') { const user=await identity(); const row=await courseRecord(id); if(!row)throw new Error('NOT_FOUND');if(row.owner_id!==user.userId)throw new Error('FORBIDDEN');return {user,row}; }
 export async function requirePlatformOwner(){return requireOwner('main');}
-export async function hasAccess(row:CourseRecord,user:ChatGPTUser|null) {
+export async function hasAccess(row:CourseRecord,user:AppUser|null) {
  if(user?.userId===row.owner_id)return true;
  const meta=commerce(parseCourse(row));if(!meta.published)return false;
  if(meta.priceKzt===0)return true;
  if(!user)return false;
  return !!await db().prepare('SELECT 1 AS present FROM enrollments WHERE user_id=? AND course_id=?').bind(user.userId,row.id).first();
 }
-export async function accessibleCourse(req:Request,user:ChatGPTUser|null) {
+export async function accessibleCourse(req:Request,user:AppUser|null) {
  const id=requestedCourseId(req),row=await courseRecord(id);
  if(!row){if(id==='main'&&!user)return {id,row:null,course:parseCourse(null)};throw new Error('NOT_FOUND');}
  if(!await hasAccess(row,user))throw new Error(commerce(parseCourse(row)).published?'PAYMENT_REQUIRED':'NOT_FOUND');

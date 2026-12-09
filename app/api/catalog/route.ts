@@ -1,15 +1,15 @@
-import { getChatGPTUser } from '../../chatgpt-auth';
+import { getAuthenticatedUser } from '../../session-auth';
 import { allLessons,commerce,lessonKey,PLATFORM_NAME,type Course,type CatalogItem } from '../../course';
 import { db,json,fail,ensureMain,hasAccess,parseCourse,requirePlatformOwner,sameOrigin,type CourseRecord } from '../../server';
 export const dynamic='force-dynamic';
 export async function GET(){try{
- const user=await getChatGPTUser(),main=await ensureMain(user),isOwner=!!user&&main?.owner_id===user.userId;
+ const user=await getAuthenticatedUser(),main=await ensureMain(user),isOwner=!!user&&main?.owner_id===user.userId;
  const rows=(await db().prepare('SELECT id,owner_id,data,revision FROM courses ORDER BY CASE WHEN id=\'main\' THEN 0 ELSE 1 END,updated_at DESC').all()).results as CourseRecord[];
  const progress=user?(await db().prepare('SELECT lesson_id FROM progress WHERE user_id=?').bind(user.userId).all()).results as any[]:[];
  const enrolled=user?(await db().prepare('SELECT course_id FROM enrollments WHERE user_id=?').bind(user.userId).all()).results as any[]:[];
  const items:CatalogItem[]=[];
  for(const row of rows){const c=parseCourse(row),m=commerce(c);if(!isOwner&&!m.published)continue;const lessons=allLessons(c);items.push({id:row.id,title:c.title,subtitle:c.subtitle,author:c.author,level:c.level,category:m.category,priceKzt:m.priceKzt,published:m.published,modules:c.modules.length,lessons:lessons.length,minutes:lessons.reduce((n,l)=>n+l.minutes,0),access:await hasAccess(row,user),enrolled:enrolled.some(x=>x.course_id===row.id),paymentReady:!!m.paymentUrl,completed:lessons.filter(l=>progress.some(p=>p.lesson_id===lessonKey(row.id,l.id))).length,moduleTitles:c.modules.map(m=>m.title)});}
- return json({items,isOwner,user:user?{name:user.displayName,email:user.email}:null});
+ return json({items,isOwner,user:user?{name:user.displayName,email:user.email,method:user.method}:null});
  }catch(e){return fail(e);}}
 export async function POST(req:Request){try{
  sameOrigin(req);const {user}=await requirePlatformOwner();const body=await req.json() as any;

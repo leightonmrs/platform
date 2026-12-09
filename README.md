@@ -64,6 +64,8 @@ Lesson 6.4 “Несоответствия и корректирующие де�
 
 The “Итоговая аттестация” section contains the 20-question final test from `KAMLAB_Itogovyy_Test_20(1).docx`, all six source module groups and the original question 13 graph. Passing requires at least 16 correct answers out of 20. A persistent server-side run starts only on “Начать тест” and expires after 1,800 seconds. Individual choices are autosaved; refreshing or reopening retains the original deadline. Expiry grades only answers saved before the deadline, with omissions worth zero. Submitted results are immutable and duplicate requests are idempotent; explicit retries retain the best passing completion. Answer keys appear only after submission. The existing author editor preserves the timer, pass count and graph. A bounded `finalExamVersion: 1` content update adds the assessment to the main course without replacing its authored lessons or uploaded media. The schema-only `quiz_sessions` migration is applied by Sites before deployment.
 
+Email/password accounts are available at `/auth` on the public Site. Registration creates a learner identity; it cannot claim existing author rights by matching an email. Existing ChatGPT users can explicitly add a password from their account page, retaining the same user ID, course ownership, progress, notes and attempts. Every protected endpoint recognizes durable email sessions as well as the original trusted provider. Cookies use `__Host-`, Secure, HttpOnly and SameSite=Lax; 256-bit random session tokens are stored only as SHA-256 hashes and expire after 30 days. Passwords use native scrypt with OWASP's 16 MiB configuration (`N=16384`, `r=8`, `p=5`) and independent salts. Password changes rotate the current session and revoke other sessions. Rate limits are stored in D1. Recovery is administrator assisted: only the platform owner can issue a 30-minute, single-use reset link, and completing it revokes old sessions. Email delivery and email verification are not configured; the administrator shares a recovery link after checking the learner's request. The additive `0005_nosy_santa_claus` migration leaves existing course and learner records intact.
+
 ## Development and validation
 
 Use the Sites setup and build helpers. Generate migrations with `npm run db:generate`. After building, run:
@@ -71,6 +73,8 @@ Use the Sites setup and build helpers. Generate migrations with `npm run db:gene
 ```
 node node_modules/typescript/bin/tsc --noEmit
 node --import ./scripts/sites-env.mjs scripts/test-academy.mjs
+node scripts/test-auth-ui.mjs
+node --import ./scripts/sites-env.mjs scripts/test-email-auth.mjs
 node scripts/test-final-exam.mjs
 node scripts/test-self-check.mjs
 node scripts/test-self-check-lesson12.mjs

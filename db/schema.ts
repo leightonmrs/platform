@@ -1,4 +1,16 @@
 import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core';
+export const authUsers=sqliteTable('auth_users',{
+ userId:text('user_id').primaryKey(),email:text('email').notNull().unique(),name:text('name').notNull(),passwordHash:text('password_hash').notNull(),createdAt:integer('created_at').notNull(),passwordChangedAt:integer('password_changed_at').notNull(),
+});
+export const authSessions=sqliteTable('auth_sessions',{
+ tokenHash:text('token_hash').primaryKey(),userId:text('user_id').notNull(),createdAt:integer('created_at').notNull(),expiresAt:integer('expires_at').notNull(),
+});
+export const authRateLimits=sqliteTable('auth_rate_limits',{
+ key:text('key').primaryKey(),windowStart:integer('window_start').notNull(),count:integer('count').notNull(),expiresAt:integer('expires_at').notNull(),
+});
+export const authPasswordResets=sqliteTable('auth_password_resets',{
+ tokenHash:text('token_hash').primaryKey(),userId:text('user_id').notNull(),issuedBy:text('issued_by').notNull(),createdAt:integer('created_at').notNull(),expiresAt:integer('expires_at').notNull(),usedAt:integer('used_at'),
+});
 export const courses = sqliteTable('courses', {
   id: text('id').primaryKey(), ownerId: text('owner_id').notNull(),
   data: text('data').notNull(), revision: integer('revision').notNull().default(1), updatedAt: text('updated_at').notNull(),

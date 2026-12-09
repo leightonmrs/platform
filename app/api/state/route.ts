@@ -1,9 +1,9 @@
-import { getChatGPTUser } from '../../chatgpt-auth';
+import { getAuthenticatedUser } from '../../session-auth';
 import { allLessons,lessonKey,hideAnswerKeys } from '../../course';
 import { db,json,ensureMain,accessibleCourse,fail } from '../../server';
 export const dynamic='force-dynamic';
 export async function GET(req:Request){try{
- const user=await getChatGPTUser();await ensureMain(user);const {id,row,course}=await accessibleCourse(req,user),isOwner=!!user&&row?.owner_id===user.userId;
+ const user=await getAuthenticatedUser();await ensureMain(user);const {id,row,course}=await accessibleCourse(req,user),isOwner=!!user&&row?.owner_id===user.userId;
  let completed:string[]=[],notes:Record<string,string>={},attempts:any[]=[],learners:any[]=[];
  const ls=allLessons(course),keys=new Map(ls.map(l=>[lessonKey(id,l.id),l.id]));
  if(user){
@@ -26,5 +26,5 @@ export async function GET(req:Request){try{
   }
  }
  if(!isOwner)hideAnswerKeys(course);
- return json({course,courseId:id,revision:row?.revision??1,user:user?{name:user.displayName,email:user.email}:null,isOwner,completed,notes,attempts,learners});
+ return json({course,courseId:id,revision:row?.revision??1,user:user?{name:user.displayName,email:user.email,method:user.method}:null,isOwner,completed,notes,attempts,learners});
  }catch(e){return fail(e);}}
