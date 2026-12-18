@@ -1,6 +1,6 @@
 import type { Course, SelfCheck, SelfCheckStage } from './course';
 
-// Source: KAMLAB_Samoproverka_40_s_otvetami(1).docx, lesson 1.1.
+// Source: KAMLAB_Samoproverka_40_s_otvetami(1).docx, lessons 1.1–1.2.
 // The photograph is the annotated original embedded in the document.
 export const hematologyModule1Id = 'b4d87c67-02e7-4a30-90f4-63f8a0c01b82';
 const courseId = '60c41406-910e-4a65-ba45-25f11b561261';
@@ -31,6 +31,24 @@ export const module1Practice: { number: string; title: string; reading?: SelfChe
           'Обозначения записаны по порядку: 1 — WBC (лимфоцит), 2 — PLT (тромбоцит), 3 — RBC (эритроцит).',
           'В первичной остановке кровотечения участвует объект 2 — тромбоцит.',
           'Назван видимый признак тромбоцита: он заметно меньше эритроцита, в нём видна зернистость.',
+        ],
+      }],
+    },
+  },
+  {
+    number: '1.2', title: 'Как читать бланк ОАК',
+    stage: {
+      id: 'hematology-m1-video-practice-12',
+      title: 'Перенос показателей в новую форму',
+      body: 'В бланке О-15 указаны Hb 12,8 г/дл и Hct 0,41 л/л. В новой форме у поля HGB напечатано «г/л», у поля HCT — «%».',
+      questions: [{
+        id: 'hematology-m1-video-answer-12', number: 1, kind: 'open',
+        prompt: 'Какие числа вы внесёте в поля HGB и HCT? Укажите единицы измерения и проверьте оба результата обратным переводом.',
+        explanation: 'HGB — 128 г/л. HCT — 41 %. В поля с готовыми единицами внесите 128 и 41 соответственно.\n\nДля HGB умножьте 12,8 на 10. Для HCT умножьте 0,41 на 100. Обратная проверка даёт 128 ÷ 10 = 12,8 г/дл и 41 ÷ 100 = 0,41 л/л.',
+        rubric: [
+          'В поле HGB внесено 128; указана единица г/л.',
+          'В поле HCT внесено 41; указана единица %.',
+          'Проверены оба обратных перевода: 128 ÷ 10 = 12,8 г/дл и 41 ÷ 100 = 0,41 л/л.',
         ],
       }],
     },
