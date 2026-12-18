@@ -27,7 +27,7 @@ const { gradeSelfCheck } = compile('app/self-check-service.ts', {
 });
 const courseId = '60c41406-910e-4a65-ba45-25f11b561261';
 
-export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys, imageHash }) {
+export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys, imageHash, writtenCount = 3, table }) {
   const lesson = { id: lessonId, title, type: 'video', minutes: 5,
     body: 'Авторский текст', videoUrl: 'https://example.test/lesson.mp4', videoAutoplay: true, resources: [], questions: [] };
   const draft = {
@@ -37,13 +37,14 @@ export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys
     modules: [
       { id: 'first', title: 'Модуль 1', description: '', lessons: [{ ...lesson, id: 'same-title' }] },
       { id: 'second', title: 'Преаналитический этап гематологических исследований', description: '',
-        lessons: [0, 1].map(i => i === index ? lesson : { ...lesson, id: 'other', title: 'Соседний урок' }) },
+        lessons: [0, 1, 2].map(i => i === index ? lesson : { ...lesson, id: 'other-' + i, title: 'Соседний урок' }) },
     ],
   };
   const selfCheck = course => course.modules[1].lessons[index].selfCheck;
   const enriched = data.attachHematologySelfChecks(structuredClone(draft), courseId);
   const exercise = selfCheck(enriched);
   assert.ok(exercise && exercise.title === title);
+  assert.deepEqual(data.attachHematologySelfChecks(structuredClone(enriched), courseId), enriched);
   const expected = structuredClone(draft);
   expected.modules[1].lessons[index].selfCheck = data[bankKey];
   assert.deepEqual(enriched, expected);
@@ -56,9 +57,12 @@ export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys
 
   const [test, practice] = exercise.stages;
   assert.deepEqual(test.questions.map(q => q.correct), keys);
-  assert.deepEqual(practice.questions.map(q => q.kind), ['open', 'open', 'open']);
-  const figure = readFileSync('dist/client' + practice.image.url);
-  assert.equal(createHash('sha256').update(figure).digest('hex'), imageHash);
+  assert.deepEqual(practice.questions.map(q => q.kind), Array(writtenCount).fill('open'));
+  if (imageHash) {
+    const figure = readFileSync('dist/client' + practice.image.url);
+    assert.equal(createHash('sha256').update(figure).digest('hex'), imageHash);
+  }
+  if (table) assert.deepEqual(practice.table, table);
   const choices = Object.fromEntries(test.questions.map((q, i) => [q.id, keys[i]]));
   const writing = Object.fromEntries(practice.questions.map(q => [q.id, 'Мой ответ ' + q.number]));
   const answers = { ...choices, ...writing };
@@ -74,7 +78,7 @@ export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys
     assert.deepEqual([result.correct, result.total, result.score], [count, 5, count * 20]);
     assert.ok(result.review.slice(5).every(q => q.isCorrect === null));
   }
-  console.log('PASS stable lesson binding, original image and all 1,024 answer combinations');
+  console.log('PASS lesson binding, source material and all 1,024 answer combinations');
 
   // Test the built worker against isolated storage. No live attempts or enrolments.
   const root = resolve('dist/server');
@@ -119,8 +123,13 @@ export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys
     const firstPage = render(0);
     assert.equal((firstPage.match(/type="radio"/g) ?? []).length, 20);
     const html = render(1);
-    assert.equal((html.match(/<textarea/g) ?? []).length, 3);
-    assert.ok(html.includes(practice.image.url) && html.includes('Увеличить изображение') && !html.includes('Пример ответа.'));
+    assert.equal((html.match(/<textarea/g) ?? []).length, writtenCount);
+    if (imageHash) assert.ok(html.includes(practice.image.url) && html.includes('Увеличить изображение'));
+    if (table) {
+      assert.ok(html.includes('<table') && html.includes(practice.tableCaption));
+      for (const cell of [...table.headers, ...table.rows.flat()]) assert.ok(html.includes(cell));
+    }
+    assert.ok(!html.includes('Пример ответа.') && !html.includes('Пример запроса.'));
     assert.ok(exercise.stages.flatMap(stage => stage.questions).every(q => !firstPage.includes(q.explanation) && !html.includes(q.explanation)));
     assert.ok(practice.questions.every(q => q.rubric.every(text => !html.includes(text))));
     const submit = (input, status) => request('self-check', { method: 'POST', body: { lessonId, answers: input }, status });
@@ -140,9 +149,40 @@ export async function checkModule2Lesson({ lessonId, title, index, bankKey, keys
     assert.deepEqual([retried.bestScore, retried.history.length], [100, 2]);
     assert.equal((await request(history, { user: 'another-student' })).latest, null);
     assert.deepEqual(selfCheck((await request('state', { user: 'qa-owner' })).course), exercise);
-    console.log('PASS draft access, editor save, answer privacy, three fields, feedback, persistence and retries');
+    console.log('PASS draft access, editor save, answer privacy, written fields, feedback, persistence and retries');
   } finally {
     await mf.dispose();
   }
   return exercise;
+}
+
+export function verifyDeliveryPlacement() {
+  const make = (id, title) => ({ id, title, type: 'video' });
+  const lesson21 = make(data.hematologyLesson21Id, '2.1 Идентификация и безопасность');
+  const lesson22 = make(data.hematologyLesson22Id, '2.2 Пригодность образца');
+  const lesson23 = make('authored-23', '2.3 Доставка и регистрация отклонений');
+  function attach(...lessons) {
+    const course = structuredClone({ modules: [
+      { lessons: [make('other-module', lesson23.title)] },
+      { lessons: [lesson21, lesson22, ...lessons] },
+    ] });
+    data.attachHematologySelfChecks(course, courseId);
+    assert.equal(course.modules[0].lessons[0].selfCheck, undefined);
+    const [first, second, ...others] = course.modules[1].lessons;
+    assert.deepEqual(first.selfCheck, data.hematologyLesson21SelfCheck);
+    assert.deepEqual(second.selfCheck, data.hematologyLesson22SelfCheck);
+    return others;
+  }
+  assert.deepEqual(attach(), []);
+  assert.deepEqual(attach(lesson23)[0].selfCheck, data.hematologyLesson23SelfCheck);
+  assert.deepEqual(attach(make('short-title', 'Доставка образца'))[0].selfCheck, data.hematologyLesson23SelfCheck);
+  const moved = attach(make('elsewhere', '2.4'), lesson23);
+  assert.equal(moved[0].selfCheck, undefined);
+  assert.deepEqual(moved[1].selfCheck, data.hematologyLesson23SelfCheck);
+  assert.equal(attach(make('not-23', '2.30 Доставка образцов'))[0].selfCheck, undefined);
+  assert.equal(attach(make('unrelated', 'Другой урок'))[0].selfCheck, undefined);
+  assert.ok(attach(lesson23, make('duplicate', lesson23.title)).every(l => l.selfCheck === undefined));
+  assert.equal(attach({ ...lesson23, selfCheck: null })[0].selfCheck, null);
+  assert.equal(attach({ ...lesson23, selfCheck: data.hematologyLesson23SelfCheck }, make('copy', lesson23.title))[1].selfCheck, undefined);
+  console.log('PASS module 2 ordering, saved checks, ambiguous titles and explicit removal');
 }

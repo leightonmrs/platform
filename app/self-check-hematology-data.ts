@@ -332,11 +332,155 @@ export const hematologyLesson22SelfCheck: SelfCheck = {
   ],
 };
 
+// Source: Урок_2.3_Доставка_и_регистрация_отклонений_с_ответами.docx
+export const hematologyLesson23SelfCheck: SelfCheck = {
+  id: 'hematology-lesson-2-3',
+  title: 'Доставка и регистрация отклонений',
+  subtitle: 'Самопроверка к уроку 2.3 · 5 тестовых вопросов и письменное задание по доставке образца Д-18',
+  instructions: 'Выберите по одному ответу на каждый вопрос. За верный ответ начисляется 1 балл. Максимум — 5 баллов. Затем заполните четыре поля письменного задания. Оно не влияет на оценку. После отправки вы увидите результат, пояснения и пример запроса.',
+  durationLabel: 'Без ограничения времени',
+  closing: 'Для повторения вернитесь к фрагменту «Новая доставка Д-18» в видеоуроке 2.3 (09:10–09:40).',
+  stages: [
+    {
+      id: 'hematology23-test',
+      title: 'Тест по срокам доставки и регистрации отклонений',
+      body: 'Ориентируйтесь на условия каждого задания.',
+      nextLabel: 'Перейти к письменному заданию',
+      questions: [
+        {
+          id: 'hematology23-q1', number: 1,
+          prompt: 'Кровь взяли в 08:20, мазок приготовили в 09:05. В 10:00 проба поступила в лабораторию, в 10:15 начали анализ. Какой интервал соответствует времени доставки по правилам урока?',
+          options: [
+            'С 08:20 до 09:05',
+            'С 09:05 до 10:00',
+            'С 08:20 до 10:15',
+            'С 08:20 до 10:00',
+          ],
+          correct: 3,
+          explanation: 'От взятия крови до поступления в лабораторию прошло 1 ч 40 мин, или 100 минут. Мазок приготовили через 45 минут после взятия крови, а анализ начали через 115 минут. Каждый из этих интервалов оценивают отдельно.',
+        },
+        {
+          id: 'hematology23-q2', number: 2,
+          prompt: 'Кровь взяли в 23:40, а доставили в 00:15 следующего дня. Сколько прошло?',
+          options: [
+            '75 минут',
+            '55 минут',
+            '35 минут',
+            '25 минут',
+          ],
+          correct: 2,
+          explanation: 'До полуночи прошло 20 минут, после полуночи — ещё 15. Всего 35 минут. При проверке маршрутного листа сверьте обе даты, особенно если пробу доставили в ночную смену.',
+        },
+        {
+          id: 'hematology23-q3', number: 3,
+          prompt: 'По условию задачи от взятия крови до подсчёта клеток допускается 4 ч, до приготовления мазка — 2 ч. Кровь взяли в 08:25, доставили в 11:10. Мазок ещё не готовили. Что ещё можно сделать в срок?',
+          options: [
+            'Только подсчитать клетки',
+            'Только приготовить мазок',
+            'Подсчитать клетки и приготовить мазок',
+            'Ничего, оба срока истекли',
+          ],
+          correct: 0,
+          explanation: 'Прошло 2 ч 45 мин. Срок приготовления мазка истёк в 10:25. На подсчёт клеток до 12:25 остаётся 1 ч 15 мин. Отметьте отклонение по мазку. Эти сроки заданы для упражнения. В работе сверяйтесь с требованиями к каждому исследованию.',
+        },
+        {
+          id: 'hematology23-q4', number: 4,
+          prompt: 'Проба D8 поступила в 12:40. Время взятия не указано. Как его установить?',
+          options: [
+            'Указать время поступления пробы',
+            'Запросить в пункте взятия дату и время по первичной записи',
+            'Вычесть из 12:40 обычную длительность поездки',
+            'Взять время оформления направления',
+          ],
+          correct: 1,
+          explanation: 'В 12:40 лаборатория получила пробу. По этой отметке нельзя определить, когда взяли кровь. До ответа из пункта взятия отметьте, что время взятия неизвестно и оценить длительность доставки пока нельзя.',
+        },
+        {
+          id: 'hematology23-q5', number: 5,
+          prompt: 'Для пробы D8 обязательна запись о температуре перевозки. Данных нет. Как оформить это в журнале?',
+          options: [
+            'Отметить отсутствие данных и запросить выписку из журнала температур',
+            'Перенести значение из отчёта за предыдущую поездку',
+            'Зафиксировать нарушение температурного режима',
+            'Подтвердить соблюдение режима по времени доставки',
+          ],
+          correct: 0,
+          explanation: 'Пример записи в журнале — «D8 поступила в 12:40. Данные о температуре перевозки отсутствуют. У службы доставки запросили выписку из журнала температур. Ожидаем ответ». Без записи нельзя подтвердить ни соблюдение режима, ни его нарушение.',
+        },
+      ],
+    },
+    {
+      id: 'hematology23-video-practice',
+      title: 'Время доставки образца Д-18',
+      body: 'Доставка Д-18. Условия перевозки подтверждены. Все события произошли в один день. Время анализа в сопроводительных документах не указано.\n\nРассчитайте оба известных интервала от момента взятия. Какой интервал пока нельзя рассчитать? Сформулируйте запрос одним предложением.',
+      tableCaption: 'Время событий по сопроводительным документам',
+      table: {
+        headers: ['Взятие', 'Приготовление мазка', 'Поступление'],
+        rows: [['11:10', '11:40', '12:20']],
+      },
+      questions: [
+        {
+          id: 'hematology23-smear', number: 6, kind: 'open',
+          prompt: 'Сколько времени прошло от взятия крови до приготовления мазка?',
+          explanation: 'От взятия до приготовления мазка прошло 30 минут.',
+          rubric: ['Сравните время приготовления мазка (11:40) со временем взятия крови (11:10).'],
+        },
+        {
+          id: 'hematology23-arrival', number: 7, kind: 'open',
+          prompt: 'Сколько времени прошло от взятия крови до поступления образца в лабораторию?',
+          explanation: 'От взятия до поступления прошло 70 минут (1 час 10 минут).',
+          rubric: ['Отсчитайте время с 11:10 до 12:20. Время приготовления мазка в этот расчёт не входит.'],
+        },
+        {
+          id: 'hematology23-missing', number: 8, kind: 'open',
+          prompt: 'Какой интервал пока нельзя рассчитать?',
+          explanation: 'Интервал от взятия до измерения пока неизвестен.',
+          rubric: ['Время регистрации образца в лаборатории и время измерения могут различаться. Для расчёта последнего интервала нужна отметка прибора.'],
+        },
+        {
+          id: 'hematology23-request', number: 9, kind: 'open',
+          prompt: 'Сформулируйте запрос недостающих сведений одним предложением.',
+          explanation: 'Пример запроса. «Просим подтвердить по журналу прибора фактическое время измерения образца Д-18».',
+          rubric: ['Укажите код образца Д-18 и попросите подтвердить фактическое время измерения по журналу прибора.'],
+        },
+      ],
+    },
+  ],
+};
+
 const hematologyChecks = new Map<string, SelfCheck>([
   [hematologyLesson11Id, hematologyLesson11SelfCheck],
   [hematologyLesson21Id, hematologyLesson21SelfCheck],
   [hematologyLesson22Id, hematologyLesson22SelfCheck],
 ]);
+
+// Lesson IDs are assigned by the editor. Locate 2.3 within the module that
+// contains 2.1 and 2.2, without replacing a saved exercise or reattaching it
+// elsewhere after the author moves or renames the original lesson.
+function attachDeliveryExercise(course: Course) {
+  const exercise = hematologyLesson23SelfCheck;
+  if (allLessons(course).some(lesson => lesson.selfCheck?.id === exercise.id)) return;
+  const module = course.modules.find(m => m.lessons.some(l => l.id === hematologyLesson22Id))
+    ?? course.modules.find(m => m.lessons.some(l => l.id === hematologyLesson21Id))
+    ?? course.modules[1];
+  if (!module) return;
+
+  const candidates = module.lessons.filter(lesson => {
+    if (hematologyChecks.has(lesson.id) || lesson.type === 'quiz') return false;
+    const title = lesson.title.trim().toLowerCase().replace(/\s+/g, ' ');
+    return /^(?:урок\s*)?2[.,]3(?!\d)/.test(title) || title.startsWith(exercise.title.toLowerCase());
+  });
+  if (candidates.length > 1) return;
+  const [first, second, third] = module.lessons;
+  const followsPreviousLessons = first?.id === hematologyLesson21Id && second?.id === hematologyLesson22Id;
+  const target = candidates[0] ?? (followsPreviousLessons ? third : undefined);
+  if (!target || target.selfCheck !== undefined || target.type === 'quiz') return;
+  // A shortened title is only safe in the original slot, and never when
+  // an explicitly numbered lesson has moved into that slot.
+  if (!candidates.length && (!/доставк|регистраци[яию] отклонени/i.test(target.title)
+    || /^(?:урок\s*)?\d+[.,]\d+/i.test(target.title.trim()))) return;
+  target.selfCheck = structuredClone(exercise);
+}
 
 export function attachHematologySelfChecks(course: Course, courseId: string) {
   if (courseId !== hematologyCourseId) return course;
@@ -345,5 +489,6 @@ export function attachHematologySelfChecks(course: Course, courseId: string) {
     // A saved exercise or explicit removal belongs to the author.
     if (exercise && lesson.selfCheck === undefined) lesson.selfCheck = structuredClone(exercise);
   }
+  attachDeliveryExercise(course);
   return course;
 }
