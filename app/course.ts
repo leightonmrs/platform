@@ -1,6 +1,6 @@
 export type Resource = { id: string; title: string; url: string; kind: 'source' | 'file' };
 export type Question = { id: string; prompt: string; options: string[]; correct: number; explanation: string; section?: string; image?: SelfCheckImage };
-export type SelfCheckImage = { url: string; alt: string; caption: string };
+export type SelfCheckImage = { url: string; alt: string; caption: string; zoomLabel?: string };
 type SelfCheckQuestionBase = { id: string; number: number; prompt: string; explanation: string; image?: SelfCheckImage; reference?: string };
 export type SelfCheckQuestion = SelfCheckQuestionBase & (
  { kind?: 'single'; options: string[]; correct: number } |

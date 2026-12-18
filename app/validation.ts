@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { safeUrl } from './course';
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const resource = z.object({id,title:z.string().min(1).max(250),url:z.string().max(2000).refine(safeUrl),kind:z.enum(['source','file'])});
-const selfCheckImage = z.object({url:z.string().max(2000).refine(s=>/^\/self-check\/[a-zA-Z0-9_-]+\.png$/.test(s)||safeUrl(s)),alt:z.string().min(1).max(2000),caption:z.string().max(2000)});
+const selfCheckImage = z.object({url:z.string().max(2000).refine(s=>/^\/self-check\/[a-zA-Z0-9_-]+\.png$/.test(s)||safeUrl(s)),alt:z.string().min(1).max(2000),caption:z.string().max(2000),zoomLabel:z.string().min(1).max(100).optional()});
 const question = z.object({id,prompt:z.string().min(1).max(2000),options:z.array(z.string().min(1).max(1500)).min(2).max(8),correct:z.number().int().nonnegative(),explanation:z.string().max(3000),section:z.string().max(250).optional(),image:selfCheckImage.optional()}).refine(q=>q.correct<q.options.length);
 const selfCheckReviewImage=selfCheckImage.extend({url:z.string().max(250000).refine(s=>/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(s)||/^\/self-check\/[a-zA-Z0-9_-]+\.png$/.test(s)||safeUrl(s))});
 const selfBase={id,number:z.number().int().min(1).max(100),prompt:z.string().min(1).max(2000),explanation:z.string().max(3000),image:selfCheckImage.optional(),reference:z.string().max(2000).optional()};

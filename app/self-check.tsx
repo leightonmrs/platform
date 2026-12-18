@@ -73,4 +73,4 @@ function Question({question:q,selected,onSelect,disabled,feedback}:{question:Sel
  </fieldset>;
 }
 
-function ImageFigure({image}:{image:SelfCheckImage}){return <figure className="self-check-figure self-check-shared-figure"><img src={image.url} alt={image.alt}/><figcaption>{image.caption}</figcaption><details className="self-check-graph-zoom"><summary>Увеличить график</summary><div className="self-check-expanded-image"><img src={image.url} alt={image.alt}/></div></details></figure>;}
+function ImageFigure({image}:{image:SelfCheckImage}){return <figure className="self-check-figure self-check-shared-figure"><img src={image.url} alt={image.alt}/><figcaption>{image.caption}</figcaption><details className="self-check-graph-zoom"><summary>{image.zoomLabel??'Увеличить график'}</summary><div className="self-check-expanded-image"><img src={image.url} alt={image.alt}/></div></details></figure>;}
