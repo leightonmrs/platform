@@ -1,5 +1,6 @@
 import type { Course, SelfCheck, SelfCheckStage } from './course';
 import { test12 } from './hematology-test-12';
+import { test13 } from './hematology-test-13';
 
 type LessonTest = Pick<SelfCheck, 'instructions' | 'closing' | 'reading'> & { stage: SelfCheckStage };
 
@@ -63,6 +64,7 @@ export const module1Practice: { number: string; title: string; reading?: SelfChe
   },
   {
     number: '1.3', title: 'Референсные интервалы',
+    test: test13,
     reading: [{ title: 'Передача результатов высокого риска', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4745612/' }],
     stage: {
       id: 'hematology-m1-video-practice-13',

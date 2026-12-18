@@ -19,9 +19,11 @@ function check(ok, label) { assert.ok(ok, label); checks++; console.log('PASS', 
 const model = compile('app/course.ts'), base = compile('app/self-check-hematology-data.ts', { './course': model });
 const data = compile('app/self-check-hematology-module1-data.ts', {
   './hematology-test-12': compile('app/hematology-test-12.ts'),
+  './hematology-test-13': compile('app/hematology-test-13.ts'),
 });
 const documentKeys = new Map([
   [1, [1, 3, 1, 0, 2]], // 1.2: Б Г Б А В
+  [2, [0, 3, 0, 2, 1]], // 1.3: А Г А В Б
 ]);
 const flow = compile('app/self-check-flow.ts'), version = compile('app/content-version.ts');
 const service = compile('app/self-check-service.ts', { './self-check-flow': flow, './content-version': version });
@@ -69,7 +71,7 @@ for (let i = 0; i < 3; i++) {
   assert.ok(before.includes('<textarea') && !before.includes(data.module1Practice[i].stage.questions[0].explanation.split('\n\n')[0]));
   assert.ok(after.includes('Мой самостоятельный ответ') && data.module1Practice[i].stage.questions[0].rubric.every(text => after.includes(text)));
   if (i === 0) { assert.equal(r.total, 5); assert.ok(after.includes(' / 5') && before.includes(data.module1Practice[0].stage.image.url)); }
-  else if (documentKeys.has(i)) {
+  else {
     const keys = documentKeys.get(i);
     const test = exercise.stages[0];
     assert.equal(test.questions.length, 5);
@@ -98,9 +100,8 @@ for (let i = 0; i < 3; i++) {
     assert.ok(upgraded.instructions.includes('Авторская инструкция'));
     assert.deepEqual(attach(structuredClone(old)), old);
   }
-  else { assert.equal(r.total, 0); assert.ok(!after.includes(' / 0') && !after.includes('0 из 0') && !after.includes('0%') && after.includes('Разбор сохранён') && !after.includes('выполнены верно')); }
 }
-check(true, 'three response forms hide feedback until submission and restore answers with the correct scored or written-only presentation');
+check(true, 'both document keys produce all 32 correct/incorrect score combinations per test and preserve the written answers');
 
 const root = resolve('dist/server'), paths = ['index.js', ...(await readdir(root, { recursive: true })).filter(p => /\.m?js$/.test(p) && p !== 'index.js')];
 const mf = new Miniflare({ modules: paths.map(p => ({ type: 'ESModule', path: resolve(root, p) })), modulesRoot: root, compatibilityDate: '2026-05-15', compatibilityFlags: ['nodejs_compat'], d1Databases: ['DB'], r2Buckets: ['BUCKET'], cf: false });
@@ -127,11 +128,11 @@ try {
     }
     const history = await request('self-check?lessonId=' + l.id); assert.equal(history.data.history.length, 1);
     assert.equal(history.data.latest.answers[qs.at(-1).id], 'Сохранённый ответ слушателя'); assert.ok(history.data.latest.review.at(-1).rubric.length);
-    if (submit.data.total === 0) { assert.equal(history.data.bestScore, null); assert.equal(history.data.history[0].score, 0); }
+    assert.equal(history.data.bestScore, 100); assert.equal(history.data.history[0].total, 5);
     assert.equal((await request('self-check?lessonId=' + l.id, 'GET', undefined, 'qa-outsider')).data.history.length, 0);
     assert.equal((await request('self-check?lessonId=' + l.id, 'GET', undefined, null)).status, 401);
   }
-  check(true, 'each task requires a complete response, stores it privately and restores review without invalid zero-denominator scores');
+  check(true, 'each task requires a complete response, stores it privately and restores the score and review');
   const owner = (await request('state', 'GET', undefined, 'qa-owner')).data;
   check((await request('course', 'PUT', { course: owner.course, revision: owner.revision }, 'qa-owner')).status === 200, 'the author can save the complete enriched course');
   const reloaded = (await request('state')).data;
