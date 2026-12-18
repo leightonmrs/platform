@@ -12,7 +12,7 @@ export async function GET(req:Request){try{
  const {user,courseId,lessonId,exercise,version}=await context(req,new URL(req.url).searchParams.get('lessonId'));
  const rows=(await db().prepare('SELECT * FROM self_check_attempts WHERE user_id=? AND course_id=? AND lesson_id=? AND exercise_id=? AND version=? ORDER BY created_at DESC,id DESC LIMIT 100').bind(user.userId,courseId,lessonId,exercise.id,version).all()).results as any[];
  const latest=rows[0]?{id:rows[0].id,createdAt:rows[0].created_at,...gradeSelfCheck(exercise,JSON.parse(rows[0].answers))}:null;
- return json({latest,history:rows.map(r=>({id:r.id,correct:r.correct_count,total:r.total_count,score:Math.round(r.correct_count/r.total_count*100),createdAt:r.created_at})),bestScore:rows.length?Math.max(...rows.map(r=>Math.round(r.correct_count/r.total_count*100))):null});
+ return json({latest,history:rows.map(r=>({id:r.id,correct:r.correct_count,total:r.total_count,score:r.total_count>0?Math.round(r.correct_count/r.total_count*100):0,createdAt:r.created_at})),bestScore:rows.some(r=>r.total_count>0)?Math.max(...rows.filter(r=>r.total_count>0).map(r=>Math.round(r.correct_count/r.total_count*100))):null});
  }catch(e){return handle(e);}}
 export async function POST(req:Request){try{
  sameOrigin(req);if(Number(req.headers.get('content-length'))>50000)return json({error:'Слишком большой запрос.'},413);
