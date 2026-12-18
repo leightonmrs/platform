@@ -1,4 +1,7 @@
 import type { Course, SelfCheck, SelfCheckStage } from './course';
+import { test12 } from './hematology-test-12';
+
+type LessonTest = Pick<SelfCheck, 'instructions' | 'closing' | 'reading'> & { stage: SelfCheckStage };
 
 // Source: KAMLAB_Samoproverka_40_s_otvetami(1).docx, lessons 1.1–1.3.
 // The photograph is the annotated original embedded in the document.
@@ -6,7 +9,11 @@ export const hematologyModule1Id = 'b4d87c67-02e7-4a30-90f4-63f8a0c01b82';
 const courseId = '60c41406-910e-4a65-ba45-25f11b561261';
 const lesson11Id = '4f5aa79a-9d60-4677-ab27-37197a8190da';
 
-export const module1Practice: { number: string; title: string; reading?: SelfCheck['reading']; stage: SelfCheckStage }[] = [
+const writtenInstructions = 'Напишите ответ своими словами и отправьте его.';
+
+const practiceNotice = '\n\nДополнительное задание из видеолекции выполняется письменно. Ответ и разбор открываются после отправки; это задание не входит в автоматический балл.';
+
+export const module1Practice: { number: string; title: string; reading?: SelfCheck['reading']; stage: SelfCheckStage; test?: LessonTest }[] = [
   {
     number: '1.1', title: 'Клетки периферической крови',
     reading: [
@@ -37,6 +44,7 @@ export const module1Practice: { number: string; title: string; reading?: SelfChe
   },
   {
     number: '1.2', title: 'Как читать бланк ОАК',
+    test: test12,
     stage: {
       id: 'hematology-m1-video-practice-12',
       title: 'Перенос показателей в новую форму',
@@ -83,6 +91,48 @@ function normalizedTitle(title: string) {
   return title.toLocaleLowerCase('ru-RU').replace(/^\s*1[.,][123]\s*[.\-–—:]?\s*/, '').trim();
 }
 
+function addReading(exercise: SelfCheck, reading: SelfCheck['reading']) {
+  for (const link of reading ?? []) {
+    exercise.reading ??= [];
+    if (!exercise.reading.some(r => r.url === link.url)) exercise.reading.push({ ...link });
+  }
+}
+
+function addPractice(exercise: SelfCheck, item: typeof module1Practice[number]) {
+  const stage = structuredClone(item.stage);
+  const lastNumber = Math.max(0, ...exercise.stages.flatMap(s => s.questions.map(q => q.number)));
+  stage.questions.forEach((q, i) => { q.number = lastNumber + i + 1; });
+  const previous = exercise.stages.at(-1);
+  if (previous && previous.nextLabel === undefined) previous.nextLabel = 'Перейти к заданию из видеолекции';
+  exercise.stages.push(stage);
+  const questions = exercise.stages.flatMap(s => s.questions);
+  const written = questions.filter(q => q.kind === 'open').length;
+  exercise.subtitle = `Самопроверка к уроку ${item.number} · Тестовых вопросов: ${questions.length - written} · Письменных заданий: ${written}`;
+  exercise.instructions += practiceNotice;
+  addReading(exercise, item.reading);
+}
+
+function addTest(exercise: SelfCheck, test: LessonTest, number: string) {
+  const stages = exercise.stages;
+  const existing = stages.flatMap(s => s.questions);
+  if (stages.some(s => s.id === test.stage.id) ||
+      existing.some(q => test.stage.questions.some(t => t.id === q.id))) return;
+
+  // Keep authored prompts, rubrics and response IDs, including saved written-only exercises.
+  stages.unshift(structuredClone(test.stage));
+  let index = 0;
+  for (const stage of stages) {
+    for (const question of stage.questions) question.number = ++index;
+  }
+  const written = existing.filter(q => q.kind === 'open').length;
+  exercise.subtitle = `Самопроверка к уроку ${number} · Тестовых вопросов: ${index - written} · Письменных заданий: ${written}`;
+  const instructions = test.instructions + ' Затем выполните письменное задание. Оно не входит в балл за тест. После отправки откроются результат и разбор всех ответов.';
+  exercise.instructions = exercise.instructions.startsWith(writtenInstructions)
+    ? instructions : instructions + '\n\n' + exercise.instructions;
+  exercise.closing += '\n\n' + test.closing;
+  addReading(exercise, test.reading);
+}
+
 export function attachHematologyModule1Practice(course: Course, id: string) {
   if (id !== courseId) return course;
   const module = course.modules.find(m => m.id === hematologyModule1Id);
@@ -90,9 +140,13 @@ export function attachHematologyModule1Practice(course: Course, id: string) {
   for (const item of module1Practice) {
     // New lessons have author-generated IDs; use their unique title within this
     // specific live module, keeping every existing lesson ID and its position.
-    const candidates = module.lessons.filter(l => item.number === '1.1'
+    const saved = module.lessons.filter(l => l.selfCheck?.stages.some(s => s.id === item.stage.id || s.id === item.test?.stage.id));
+    let candidates = saved.length ? saved : module.lessons.filter(l => item.number === '1.1'
       ? l.id === lesson11Id
       : normalizedTitle(l.title).startsWith(item.title.toLocaleLowerCase('ru-RU')));
+    if (item.test && !candidates.length) {
+      candidates = module.lessons.filter(l => l.title.trim().match(/^1[.,]([23])(?!\d)/)?.[1] === item.number.at(-1));
+    }
     if (candidates.length !== 1) continue;
     const lesson = candidates[0];
     if (lesson.selfCheck === null) continue;
@@ -105,21 +159,10 @@ export function attachHematologyModule1Practice(course: Course, id: string) {
       stages: [],
     };
     const exercise = lesson.selfCheck;
-    if (exercise.stages.some(s => s.id === item.stage.id || s.questions.some(q => q.id === item.stage.questions[0].id))) continue;
-    const stage = structuredClone(item.stage);
-    const lastNumber = Math.max(0, ...exercise.stages.flatMap(s => s.questions.map(q => q.number)));
-    stage.questions.forEach((q, i) => { q.number = lastNumber + i + 1; });
-    const previous = exercise.stages.at(-1);
-    if (previous && previous.nextLabel === undefined) previous.nextLabel = 'Перейти к заданию из видеолекции';
-    exercise.stages.push(stage);
-    const questions = exercise.stages.flatMap(s => s.questions);
-    const written = questions.filter(q => q.kind === 'open').length;
-    exercise.subtitle = `Самопроверка к уроку ${item.number} · Тестовых вопросов: ${questions.length - written} · Письменных заданий: ${written}`;
-    exercise.instructions += '\n\nДополнительное задание из видеолекции выполняется письменно. Ответ и разбор открываются после отправки; это задание не входит в автоматический балл.';
-    for (const link of item.reading ?? []) {
-      exercise.reading ??= [];
-      if (!exercise.reading.some(r => r.url === link.url)) exercise.reading.push({ ...link });
-    }
+    const hasPractice = exercise.stages.some(s => s.id === item.stage.id ||
+      s.questions.some(q => q.id === item.stage.questions[0].id));
+    if (!hasPractice) addPractice(exercise, item);
+    if (item.test) addTest(exercise, item.test, item.number);
   }
   return course;
 }
